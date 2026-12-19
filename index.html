@@ -38,9 +38,9 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre);
     font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
-  #scene { position: relative; width: 100vw; height: 100vh; height: 100dvh; display: flex;
+  #scene { position: relative; width: 100vw; height: 100vh; height: var(--hv, 100dvh); display: flex;
     align-items: center; justify-content: center; }
-  canvas { width: min(100vw, 177.78dvh); height: auto; max-height: 100dvh; display: block; }
+  canvas { width: min(100vw, calc(var(--hv, 100dvh) * 1.7778)); height: auto; max-height: var(--hv, 100dvh); display: block; }
   /* Voile = écran cathodique : lignes de balayage, coins assombris, cadre de laiton. */
   .voile { position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: safe center; gap: clamp(0.35rem, 1.5dvh, 0.7rem);
@@ -108,7 +108,7 @@
   /* Haut-parleur (J6), toujours visible : posé dans le bandeau du canvas, entre
      « NIVEAU » et le compteur de sauvegardes (x = 782 à 810 sur 960, y = 6 à 34 sur 540).
      --cw et --ch : taille affichée du canvas, qui garde son rapport 16:9. */
-  #son { --cw: min(100vw, 177.78dvh); --ch: min(56.25vw, 100dvh);
+  #son { --cw: min(100vw, calc(var(--hv, 100dvh) * 1.7778)); --ch: min(56.25vw, var(--hv, 100dvh));
     position: absolute; z-index: 7; padding: 0; display: grid; place-items: center;
     left: calc(50% + var(--cw) * (782 / 960 - 0.5)); top: calc(50% - var(--ch) / 2 + var(--ch) * 6 / 540);
     width: max(22px, calc(var(--cw) * 28 / 960)); height: max(22px, calc(var(--cw) * 28 / 960));
@@ -117,7 +117,7 @@
   #son.muet { color: #8a7a5a; border-color: var(--laiton-sombre); }
   #son:focus-visible { outline: 2px solid var(--phosphore); outline-offset: 2px; }
   /* Panneau du son, ouvert par l'icône : son bord droit sous celui de l'icône (x = 810). */
-  #panneau-son { --cw: min(100vw, 177.78dvh); --ch: min(56.25vw, 100dvh);
+  #panneau-son { --cw: min(100vw, calc(var(--hv, 100dvh) * 1.7778)); --ch: min(56.25vw, var(--hv, 100dvh));
     position: absolute; z-index: 8; width: min(16rem, 80vw); display: grid; gap: 0.55rem;
     left: calc(50% + var(--cw) * (810 / 960 - 0.5)); top: calc(50% - var(--ch) / 2 + var(--ch) * 42 / 540);
     transform: translateX(-100%); padding: 0.75rem 0.9rem; border: 1px solid var(--laiton); border-radius: 0.5rem;
@@ -135,8 +135,8 @@
     background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px), var(--fond); }
   .bande.visible { opacity: 1; }
   #bande-clips { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-  #bande-clips video { grid-area: 1 / 1; width: min(100vw, 177.78dvh); aspect-ratio: 16 / 9; height: auto;
-    max-height: 100dvh; object-fit: contain; background: #000; }
+  #bande-clips video { grid-area: 1 / 1; width: min(100vw, calc(var(--hv, 100dvh) * 1.7778)); aspect-ratio: 16 / 9; height: auto;
+    max-height: var(--hv, 100dvh); object-fit: contain; background: #000; }
   #bande-clips video[hidden] { display: none; }
   .carte { position: relative; margin: 0; max-width: 22ch; font-family: var(--mono); font-weight: 700;
     font-size: clamp(1.4rem, min(6vw, 8dvh), 3.2rem); line-height: 1.25; color: var(--accent);
@@ -179,6 +179,52 @@
     .phrase-epitaphe { transform: none; }
   }
 </style>
+<script>
+/* Hauteur réellement visible. Sur iPhone, Chrome étend la page sous sa barre
+   d'adresse et annonce par vh comme par dvh une hauteur trop grande : on retient
+   la plus petite des mesures du navigateur, reprise à chaque redimensionnement
+   (iOS met ses mesures à jour en retard après une rotation, d'où les reprises
+   différées). La feuille de style lit --hv, avec 100dvh en secours. */
+(function () {
+  const vv = window.visualViewport;
+  function mesurer() {
+    const h = Math.min(window.innerHeight, document.documentElement.clientHeight || Infinity, vv ? vv.height : Infinity);
+    if (h > 0) document.documentElement.style.setProperty('--hv', h + 'px');
+    if (diag) diag();
+  }
+  function remesurer() { mesurer(); setTimeout(mesurer, 150); setTimeout(mesurer, 600); }
+  /* Sonde ?diag=1 : affiche les mesures en surimpression, pour un diagnostic sur appareil. */
+  let diag = null;
+  if (/[?&]diag=1/.test(location.search)) {
+    diag = function () {
+      let boite = document.getElementById('diag');
+      if (!boite) {
+        if (!document.body) return;
+        boite = document.createElement('pre'); boite.id = 'diag';
+        boite.style.cssText = 'position:fixed;top:0;left:0;z-index:99;margin:0;padding:4px 6px;font:11px/1.3 monospace;background:rgba(0,0,0,.8);color:#7ee0a3;pointer-events:none';
+        document.body.appendChild(boite);
+      }
+      const sonde = document.createElement('div');
+      sonde.style.cssText = 'position:fixed;top:0;height:100dvh;width:1px;padding-bottom:env(safe-area-inset-bottom);visibility:hidden';
+      document.body.appendChild(sonde);
+      const dvh = sonde.getBoundingClientRect().height, sab = parseFloat(getComputedStyle(sonde).paddingBottom) || 0;
+      sonde.remove();
+      const toile = document.querySelector('canvas').getBoundingClientRect();
+      boite.textContent = 'innerHeight ' + innerHeight + '  clientHeight ' + document.documentElement.clientHeight +
+        '\nvisualViewport ' + (vv ? Math.round(vv.height) + ' (haut ' + Math.round(vv.offsetTop) + ')' : 'absent') +
+        '\n100dvh ' + Math.round(dvh - sab) + '  marge bas iOS ' + sab +
+        '\n--hv ' + getComputedStyle(document.documentElement).getPropertyValue('--hv') +
+        '  écran ' + screen.width + '×' + screen.height +
+        '\ncanvas haut ' + Math.round(toile.top) + ' bas ' + Math.round(toile.bottom) + '  scrollY ' + scrollY;
+    };
+    addEventListener('DOMContentLoaded', mesurer);
+  }
+  mesurer();
+  addEventListener('resize', remesurer);
+  addEventListener('orientationchange', remesurer);
+  if (vv) vv.addEventListener('resize', remesurer);
+})();
+</script>
 </head>
 <body>
 <div id="scene">
