@@ -1,0 +1,135 @@
+{
+  "_note": "Scènes tournées par outils/tournage.js (format dans SPECS.md). Pouvoirs cumulés d'un clip à l'autre et HUD masqué : décidés par Antonin le 2026-12-19.",
+  "scenes": [
+    {
+      "id": "essai_b3",
+      "_role": "Vérification de l'étape B3 : 5 s, la porte touchée à la dernière image.",
+      "niveau": 1,
+      "pouvoirs": [
+        "vision"
+      ],
+      "duree_s": 5,
+      "amorce": "porte_a_la_fin",
+      "issue": "porte",
+      "graine_depart": 1
+    },
+    {
+      "id": "vision",
+      "niveau": 1,
+      "pouvoirs": [
+        "vision"
+      ],
+      "mesures": [
+        6,
+        6
+      ],
+      "amorce": 2,
+      "issue": "vivant",
+      "graine_depart": 1,
+      "ouverture_halo_s": 0.8
+    },
+    {
+      "id": "projectile",
+      "niveau": 1,
+      "pouvoirs": [
+        "vision",
+        "projectile"
+      ],
+      "mesures": [
+        8,
+        9
+      ],
+      "issue": "vivant",
+      "munitions": 3,
+      "graine_depart": 1,
+      "geste": {
+        "type": "tir",
+        "a_s": 2.5,
+        "amorce_min_s": 1
+      },
+      "_role": "Le Bug abattu pile sur la chute (20,3 s), 2,5 s après le début du clip."
+    },
+    {
+      "id": "reparation",
+      "niveau": 1,
+      "pouvoirs": [
+        "vision",
+        "projectile",
+        "reparation"
+      ],
+      "mesures": [
+        11,
+        11
+      ],
+      "issue": "vivant",
+      "graine_depart": 1,
+      "geste": {
+        "type": "coup",
+        "a_s": 0.8
+      },
+      "reparation": true,
+      "_role": "Un coup encaissé à 0,8 s, paré par Réparation."
+    },
+    {
+      "id": "plan",
+      "niveau": 2,
+      "pouvoirs": [
+        "vision",
+        "projectile",
+        "reparation",
+        "plan"
+      ],
+      "mesures": [
+        13,
+        13
+      ],
+      "amorce": 2,
+      "issue": "vivant",
+      "graine_depart": 1,
+      "mini_carte": {
+        "echelle": 3,
+        "debut_s": 0.2,
+        "croissance_s": 0.5,
+        "retour_s": 1.85
+      },
+      "_role": "Mini-carte mise en évidence (demande d'Antonin du 2026-12-19) : elle grandit vers le haut-centre, cadre lumineux, puis regagne son coin quand Amara monte."
+    },
+    {
+      "id": "partage",
+      "niveau": 2,
+      "pouvoirs": [
+        "vision",
+        "projectile",
+        "reparation",
+        "plan",
+        "partage"
+      ],
+      "mesures": [
+        15,
+        15
+      ],
+      "amorce": "porte_a_la_fin",
+      "issue": "porte",
+      "graine_depart": 1
+    },
+    {
+      "id": "final",
+      "niveau": 2,
+      "pouvoirs": [
+        "vision",
+        "projectile",
+        "reparation",
+        "plan",
+        "partage"
+      ],
+      "mesures": [
+        18,
+        20
+      ],
+      "amorce": "porte_a_la_fin",
+      "issue": "porte",
+      "graine_depart": 20,
+      "_role": "Graine distincte de partage, sans quoi partage serait la fin de ce clip."
+    }
+  ]
+}

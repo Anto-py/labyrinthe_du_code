@@ -1,0 +1,91 @@
+{
+  "_note": "Textes des cartes : versions d'Antonin du 2026-12-19, orthographe corrigée ; carte des superpouvoirs « de base » validée le 2026-12-19 (la formation IFPC va au-delà des cinq notions). Appel : fiche IFPC 190212628, session 62314. Clips tournés par le pilote et validés par Antonin le 2026-12-19 (B4).",
+  "musique": "musique/labyrinthe_du_code.mp3",
+  "temps": "musique/temps.json",
+  "plans": [
+    {
+      "mesure": 1,
+      "type": "carte",
+      "texte": "Au début, il fait noir. On ne voit pas où l'on va, on ne sait pas très bien ce qu'on est censé faire…"
+    },
+    {
+      "mesure": 4,
+      "type": "carte",
+      "texte": "Dans cette formation, vous commencerez par débloquer les superpouvoirs de base."
+    },
+    {
+      "mesure": 5,
+      "type": "carte",
+      "texte": "Décoder les éléments essentiels d'une page web sans apprendre le code"
+    },
+    {
+      "mesure": 6,
+      "type": "clip",
+      "fichier": "clips/vision.mp4"
+    },
+    {
+      "mesure": 7,
+      "type": "carte",
+      "texte": "Rédiger de bonnes demandes à une IA qui code pour vous"
+    },
+    {
+      "mesure": 8,
+      "type": "clip",
+      "fichier": "clips/projectile.mp4"
+    },
+    {
+      "mesure": 10,
+      "type": "carte",
+      "texte": "Déboguer du code avec l'aide de l'IA"
+    },
+    {
+      "mesure": 11,
+      "type": "clip",
+      "fichier": "clips/reparation.mp4"
+    },
+    {
+      "mesure": 12,
+      "type": "carte",
+      "texte": "Planifier un travail de vibe coding sur plusieurs sessions"
+    },
+    {
+      "mesure": 13,
+      "type": "clip",
+      "fichier": "clips/plan.mp4"
+    },
+    {
+      "mesure": 14,
+      "type": "carte",
+      "texte": "Mettre en ligne votre travail"
+    },
+    {
+      "mesure": 15,
+      "type": "clip",
+      "fichier": "clips/partage.mp4"
+    },
+    {
+      "mesure": 16,
+      "type": "carte",
+      "texte": "Ce jeu ? Fabriqué en dialoguant avec une IA. Sans compétences en code."
+    },
+    {
+      "mesure": 18,
+      "type": "clip",
+      "fichier": "clips/final.mp4"
+    },
+    {
+      "mesure": 21,
+      "type": "appel"
+    }
+  ],
+  "variantes_premiere_carte": {
+    "porte": "Vous avez trouvé la sortie dans le noir. Imaginez avec la lumière.",
+    "plafond": "Toujours dans le noir ? Imaginez avec la lumière."
+  },
+  "appel": {
+    "titre": "M7 vibe coding",
+    "promesse": "Créer ses propres outils numériques en dialoguant avec une IA.",
+    "coordonnees": "Formation IFPC « Vibe coder avec l'IA »\nTournai, les 11 et 18 mai 2027",
+    "lien": "https://ifpc-fwb.be/v5/fcc_viewform.asp?CF=190212628&kc=62314"
+  }
+}

@@ -4,13 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Le labyrinthe du code · formation M7 vibe coding</title>
-<link rel="icon" href="data:,"><!-- provisoire : vraie icône à l'étape B6 -->
+<meta name="description" content="Une partie dans le noir, puis la bande-annonce de la formation M7 vibe coding : créer ses propres outils numériques en dialoguant avec une IA. IFPC, Tournai, mai 2027.">
+<meta name="theme-color" content="#060d0a">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone_180.png">
+<!-- Aperçu de partage (courriel, LinkedIn, WhatsApp) : les adresses doivent être absolues.
+     Adresse retenue : dépôt GitHub Pages « labyrinthe_du_code » ; à corriger dans og:url et
+     og:image si le dépôt prend un autre nom à la publication (B7).
+     Image : apercu.jpg, rendue depuis outils/apercu.html. -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_BE">
+<meta property="og:url" content="https://anto-py.github.io/labyrinthe_du_code/">
+<meta property="og:title" content="Le labyrinthe du code · formation M7 vibe coding">
+<meta property="og:description" content="Une partie dans le noir, puis la bande-annonce de la formation M7 vibe coding. IFPC, Tournai, mai 2027.">
+<meta property="og:image" content="https://anto-py.github.io/labyrinthe_du_code/apercu.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Le labyrinthe du code : un personnage dans un labyrinthe de circuits, éclairé par un halo, face à un Bug.">
+<meta name="twitter:card" content="summary_large_image">
 <!--
   Bande-annonce jouable du M7 vibe coding. Page tirée du « Labyrinthe du code »
   (atelier_vibe_coding_1j, commit 4f0ff45), dont les scripts sont copiés dans jeu/.
   Une partie sans pouvoir, au niveau 1 ; la mort, la porte « PUBLIER » ou le
   plafond de durée émettent l'évènement `fin-partie` (detail.raison : 'mort',
-  'porte' ou 'plafond'), qui lance la bande-annonce (étape B2).
+  'porte' ou 'plafond'), qui lance la bande-annonce (bande_annonce.js,
+  déroulé dans sequence.json).
 -->
 <style>
   /* Charte J4 « salle des machines sur carte mère » : mêmes teintes que LabyDecor.PALETTE (decor.js). */
@@ -111,6 +129,55 @@
   #panneau-son output { text-align: right; color: var(--accent); }
   #panneau-son .secondaire { padding: 0.45rem 0.8rem; font-size: 0.75rem; }
   #panneau-son .indice { text-align: center; }
+  /* Bande-annonce (B2) : écran opaque posé sur la partie figée, sous l'icône du son.
+     Les clips occupent la place du canvas (16:9) ; les cartes, le centre. */
+  .bande { z-index: 6; justify-content: center; opacity: 0; transition: opacity 0.5s ease;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px), var(--fond); }
+  .bande.visible { opacity: 1; }
+  #bande-clips { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #bande-clips video { grid-area: 1 / 1; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; height: auto;
+    max-height: 100vh; object-fit: contain; background: #000; }
+  #bande-clips video[hidden] { display: none; }
+  .carte { position: relative; margin: 0; max-width: 22ch; font-family: var(--mono); font-weight: 700;
+    font-size: clamp(1.4rem, min(6vw, 8vh), 3.2rem); line-height: 1.25; color: var(--accent);
+    text-shadow: 0 0 18px rgba(255,176,0,0.55); text-wrap: balance; }
+  .carte[hidden] { display: none; }
+  .carte.frappe { animation: frappe 0.32s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .carte.panne { color: var(--laiton); font-weight: 400; font-size: 1rem; text-shadow: none; }
+  @keyframes frappe { from { opacity: 0; transform: scale(1.08); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+  .appel { position: relative; display: flex; flex-direction: column; align-items: center; gap: clamp(0.6rem, 2.5vh, 1.2rem); }
+  .appel[hidden] { display: none; }
+  .appel h1 { font-size: clamp(1.8rem, min(8vw, 10vh), 4rem); animation: frappe 0.4s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .appel .sous-titre { font-size: clamp(0.9rem, 2.8vh, 1.25rem); text-wrap: balance; }
+  .appel a.jouer { text-decoration: none; display: inline-flex; align-items: center; } /* texte centré comme celui des boutons voisins */
+  #appel-coordonnees { white-space: pre-line; }
+  .appel a.jouer[hidden] { display: none; }
+  #bouton-passer { position: absolute; right: max(1rem, env(safe-area-inset-right, 0px)); bottom: max(1.4rem, env(safe-area-inset-bottom, 0px));
+    padding: 0.45rem 0.9rem; font-size: 0.75rem; background: rgba(6,13,10,0.7); }
+  #bouton-passer[hidden] { display: none; }
+  .bande-progression { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(201,162,74,0.15); }
+  #bande-barre { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+  /* Pendant la bande-annonce, le bandeau du canvas n'est plus visible : l'icône du son et son
+     panneau quittent sa position (en portrait, elle flottait au milieu de l'écran) pour le coin. */
+  body.en-bande #son { left: auto; right: max(0.8rem, env(safe-area-inset-right, 0px));
+    top: max(0.8rem, env(safe-area-inset-top, 0px)); width: 2rem; height: 2rem; }
+  body.en-bande #panneau-son { left: auto; right: max(0.8rem, env(safe-area-inset-right, 0px));
+    top: calc(max(0.8rem, env(safe-area-inset-top, 0px)) + 2.5rem); transform: none; }
+  /* Portrait sur écran tactile (B6) : le jeu 16:9 y serait minuscule. Le voile couvre l'accueil
+     et la partie, qui passe en pause ; la bande-annonce, elle, se regarde aussi en portrait. */
+  #tourner { z-index: 9; gap: 1.2rem;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px), var(--fond); }
+  #tourner svg { width: 4.5rem; height: 4.5rem; color: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) { #tourner svg { animation: pivoter 2.4s ease-in-out infinite; } }
+  @keyframes pivoter { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
+  /* Mouvements réduits (B6), en fin de feuille pour primer sur les règles d'animation :
+     textes posés d'un coup, sans zoom, flou ni glissé. Les clips restent (ils sont le
+     contenu, et « Passer » les arrête) ; la secousse de mort (2 px, 0,65 s) vit dans jeu/mort.js, copie figée du jeu. */
+  @media (prefers-reduced-motion: reduce) {
+    .carte.frappe, .appel h1 { animation: none; }
+    .bande, .epitaphe, .phrase-epitaphe { transition: none; }
+    .phrase-epitaphe { transform: none; }
+  }
 </style>
 </head>
 <body>
@@ -137,15 +204,28 @@
     <p class="indice">Une touche ou un toucher pour continuer</p>
   </div>
 
-  <div class="voile" id="fin" hidden>
-    <h1 id="fin-titre">Partie terminée</h1>
-    <p class="cause-fin" id="fin-cause"></p>
-    <p class="score-final"><span id="fin-score">0</span> points</p>
-    <p class="detail-fin" id="fin-detail"></p>
-    <p class="indice">Provisoire : la bande-annonce prendra la place de cet écran (étape B2).</p>
-    <div class="boutons-fin">
-      <button class="jouer" id="bouton-rejouer" type="button">Rejouer</button>
+  <!-- Bande-annonce : rempli par bande_annonce.js d'après sequence.json. -->
+  <div class="voile bande" id="bande" hidden>
+    <div id="bande-clips"></div>
+    <p class="carte" id="bande-carte" aria-live="polite"></p>
+    <div class="appel" id="appel" hidden>
+      <h1 id="appel-titre">M7 vibe coding</h1>
+      <p class="sous-titre" id="appel-promesse"></p>
+      <p class="cause-fin" id="appel-coordonnees"></p>
+      <div class="boutons-fin">
+        <a class="jouer" id="appel-lien" href="#" target="_blank" rel="noopener" hidden>S’inscrire</a>
+        <button class="jouer" id="bouton-rejouer" type="button">Rejouer</button>
+        <button class="secondaire" id="bouton-revoir" type="button">Revoir</button>
+      </div>
     </div>
+    <button class="secondaire" id="bouton-passer" type="button" title="Échap">Passer ›</button>
+    <div class="bande-progression" aria-hidden="true"><span id="bande-barre"></span></div>
+  </div>
+
+  <div class="voile" id="tourner" hidden role="alert">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="15" y="5" width="18" height="38" rx="3"/><path d="M21 38h6"/></svg>
+    <h1>Tourne ton téléphone</h1>
+    <p class="sous-titre">Le labyrinthe se joue à l’horizontale.</p>
   </div>
 
   <div class="voile" id="pause" hidden>
@@ -184,6 +264,7 @@
 <script src="jeu/ennemis.js"></script>
 <script src="jeu/partition.js"></script>
 <script src="jeu/son.js"></script>
+<script src="bande_annonce.js"></script>
 <script>
 'use strict';
 
@@ -217,6 +298,8 @@ const PLAFOND_PARTIE = 90; // s : au-delà, la bande-annonce part quand même
 const SCORE_SAUVEGARDE = 100, SCORE_ENNEMI = 50, SCORE_NIVEAU = 250;
 const parametres = new URLSearchParams(location.search);
 const modeEssai = parametres.has('essai');
+// index.html?tournage=<scène> : outils/tournage.js pilote le jeu image par image (étape B3).
+const modeTournage = parametres.get('tournage');
 // Halo : rayon dégagé autour du joueur, en tuiles, puis fondu au noir sur 0,75 tuile
 // (décidé par Antonin le 2026-12-04 : 1 tuile sans Vision, 6 avec).
 const HALO = { sans: 1, avec: 6, fondu: 0.75 };
@@ -240,8 +323,8 @@ const ctx = canvas.getContext('2d');
 const el = (id) => document.getElementById(id);
 
 let pouvoirs = [];
-let etat = 'accueil';           // accueil | jeu | mort | fin
-let mort = null;                // { t, braises, cause, epitaphe } du contact à l'écran de fin
+let etat = 'accueil';           // accueil | jeu | mort | bande
+let mort = null;                // { t, braises, cause, epitaphe } du contact à la bande-annonce
 let pauseOrigine = null;        // null | 'local'
 let niveau = 1;
 let score = 0;
@@ -250,7 +333,6 @@ let reparationDisponible = false;
 let sauvegardes = 0;
 let munitions = 0;              // réserve commune de l'arme (Projectile) et du drone (Compagnon) : 3 par disquette
 let alerteMunitions = 0;        // le compteur clignote en rouge après un tir à vide
-let meilleur = lireMeilleur();
 
 const joueur = LabyMoteur.nouveauJoueur();
 // localStorage peut lever une erreur dans un cadre isolé : on s'en passe alors.
@@ -275,13 +357,12 @@ let flash = 0;
 let tempsNiveau = 0;            // secondes de jeu depuis l'entrée dans le niveau (pauses exclues)
 let reparationsNiveau = 0;      // sauvetages par Réparation dans ce niveau (relevé)
 let fenetre = null;             // Fenêtre de contexte : { delai, vitesse }, null en mode essai
+let hudVisible = true;          // faux dans un clip qui le demande (mode tournage)
 const camera = { x: 0, y: 0 };
 
 const aPouvoir = (nom) => pouvoirs.includes(nom) || pouvoirsDEssai.has(nom);
 const pouvoirsActifs = () => POUVOIRS.map(([nom]) => nom).filter(aPouvoir);
 const scoreAffiche = () => Math.round(score * (aPouvoir('partage') ? 2 : 1));
-function lireMeilleur() { try { return Number(localStorage.getItem('labyrinthe-code-meilleur') || 0) || 0; } catch { return 0; } }
-function sauverMeilleur(v) { try { localStorage.setItem('labyrinthe-code-meilleur', String(v)); } catch {} }
 
 
 /* ---------- Fin de partie ----------
@@ -292,6 +373,14 @@ function signalerFin(raison, scoreFinal) {
   window.dispatchEvent(new CustomEvent('fin-partie', { detail: { raison, score: scoreFinal, niveau } }));
 }
 
+// Bande-annonce : même volume « Musique » et même muet que le jeu (courbe v² de son.js).
+const bande = BandeAnnonce.creer({
+  el,
+  volume: { niveau: () => son.volumes().musique ** 2, muet: () => son.estMuet() },
+  surRejouer: demarrePartie,
+});
+window.addEventListener('fin-partie', (e) => bande.lancer(e.detail.raison));
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && etat === 'jeu' && pauseOrigine === null) {
     pauseOrigine = 'local';
@@ -299,6 +388,7 @@ document.addEventListener('visibilitychange', () => {
   }
   son.silence('pause', pauseOrigine !== null);
   son.silence('cache', document.hidden); // minuteries bridées en arrière-plan : la musique hacherait
+  if (etat === 'bande') bande.suspendre(document.hidden);
 });
 
 const ICONE_SON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
@@ -316,6 +406,7 @@ function afficherSon() {
 function basculerSon() {
   son.basculer(); // avant « Entrer », seul le choix change : la musique part au clic d'entrée
   afficherSon();
+  bande.majSon();
 }
 
 /* Panneau du son : deux curseurs (musique, bruitages) et le bouton couper.
@@ -345,6 +436,7 @@ for (const canal of ['musique', 'effets']) {
   el(`volume-${canal}`).addEventListener('input', (e) => {
     const v = Number(e.target.value);
     son.regler(canal, v / 100);
+    if (canal === 'musique') bande.majSon();
     el(`valeur-${canal}`).textContent = `${v} %`;
     if (v > 0 && son.estMuet()) basculerSon(); // monter un curseur rétablit le son
   });
@@ -384,7 +476,8 @@ function demarrePartie() {
   mort = null;
   chargerNiveau(1);
   el('accueil').hidden = true;
-  el('fin').hidden = true;
+  bande.arreter();
+  son.silence('bande', false); // la musique du jeu reprend
   cacherEpitaphe();
   cacherPause();
   dessinerGalerie();
@@ -410,17 +503,13 @@ function chargerNiveau(n) {
   camera.y = Math.max(0, Math.min(tuile.rows * TILE - HAUTEUR, joueur.y - HAUTEUR / 2));
 }
 
+/** Fin de partie : la musique du jeu se tait, la bande-annonce se pose en fondu sur l'épitaphe. */
 function terminerPartie(raison = 'mort') {
-  etat = 'fin';
-  const final = scoreAffiche();
-  if (final > meilleur) { meilleur = final; sauverMeilleur(meilleur); }
-  cacherEpitaphe();
-  el('fin-titre').textContent = raison === 'porte' ? 'Sortie trouvée dans le noir !' : 'Le labyrinthe t’a eu…';
-  el('fin-cause').textContent = mort ? `« ${LabyMort.epitaphe(mort.cause)} »` : '';
-  el('fin-score').textContent = String(final);
-  el('fin-detail').textContent = `Niveau ${niveau} · ${sauvegardes} sauvegarde${sauvegardes > 1 ? 's' : ''} · record : ${meilleur}`;
-  el('fin').hidden = false;
-  signalerFin(raison, final);
+  etat = 'bande';
+  touches.clear(); doigts.clear(); majBoutonsAppuyes();
+  son.silence('bande', true);
+  signalerFin(raison, scoreAffiche());
+  setTimeout(cacherEpitaphe, 600); // après le fondu d'entrée de la bande-annonce
 }
 
 /* ========== Entrées ========== */
@@ -430,6 +519,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { basculerSon(); return; }
   if (panneauSon) { if (e.code === 'Escape') ouvrirPanneauSon(false); return; } // les touches vont au panneau
   if (etat === 'mort') { if (!e.repeat) passerEpitaphe(); return; } // le monde est figé : une touche ne sert qu'à passer
+  if (etat === 'bande') { if (e.code === 'Escape') bande.passer(); return; } // Espace et Entrée restent aux boutons
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyX') { tirer(); return; }
   touches.add(e.code);
@@ -440,8 +530,8 @@ window.addEventListener('keyup', (e) => touches.delete(e.code));
 
 canvas.addEventListener('pointerdown', () => { joueur.tamponSaut = LabyMoteur.TAMPON_SAUT; });
 el('epitaphe').addEventListener('pointerdown', passerEpitaphe);
-el('bouton-jouer').addEventListener('click', () => { son.demarrer(); demarrePartie(); }); // le clic autorise le son (autoplay)
-el('bouton-rejouer').addEventListener('click', demarrePartie);
+// Le clic autorise le son (autoplay) : celui du jeu et celui de la bande-annonce, à venir.
+el('bouton-jouer').addEventListener('click', () => { son.demarrer(); bande.precharger(); demarrePartie(); });
 el('bouton-reprendre').addEventListener('click', () => { pauseOrigine = null; cacherPause(); son.silence('pause', false); });
 // blur : sans lui, Espace (le saut) rappuierait sur l'icône qui garde le focus.
 el('son').addEventListener('click', () => ouvrirPanneauSon(!panneauSon));
@@ -503,6 +593,24 @@ function majTactile() {
   tactileAffiche = voulu;
   zoneTactile.hidden = !voulu;
   if (!voulu) { doigts.clear(); majBoutonsAppuyes(); }
+}
+
+/* ---------- Orientation (B6) ----------
+   Portrait sur écran tactile : voile « Tourne ton téléphone » sur l'accueil et la partie.
+   La partie passe en pause par le mécanisme existant : revenu en paysage, le joueur
+   repart d'un appui sur « Reprendre », pas d'un coup sous le pouce. */
+const enPortrait = matchMedia('(orientation: portrait)');
+let voileTourner = false;
+function majOrientation() {
+  const voulu = tactile && enPortrait.matches && (etat === 'accueil' || etat === 'jeu');
+  if (voulu === voileTourner) return;
+  voileTourner = voulu;
+  el('tourner').hidden = !voulu;
+  if (voulu && etat === 'jeu' && pauseOrigine === null) {
+    pauseOrigine = 'local';
+    afficherPause();
+    son.silence('pause', true);
+  }
 }
 
 function tirer() {
@@ -906,7 +1014,7 @@ function dessiner() {
 
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.fillRect(0, 0, LARGEUR, HAUTEUR); }
 
-  dessinerHUD();
+  if (hudVisible) dessinerHUD();
   if (aPouvoir('plan')) dessinerMiniCarte();
   if (banniere && performance.now() < banniere.jusqu) {
     dessinerBanniere(banniere.texte);
@@ -1212,7 +1320,10 @@ function boucle(t) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.05, dernier ? (t - dernier) / 1000 : 0);
   dernier = t;
+  majOrientation();
   majTactile();
+  document.body.classList.toggle('en-bande', etat === 'bande');
+  if (etat === 'bande') return; // la bande-annonce couvre la scène : rien à calculer ni à dessiner
   const fige = pauseOrigine !== null || panneauSon; // panneau du son ouvert : le jeu attend
   if (etat === 'jeu' && !fige) maj(dt);
   else if (etat === 'mort' && !fige) majMort(dt);
@@ -1234,7 +1345,12 @@ el('commandes-clavier').hidden = tactile;
 el('commandes-tactile').hidden = !tactile;
 dessinerGalerie();
 afficherSon();
-requestAnimationFrame(boucle);
+if (modeTournage) {
+  // Le pilote prend la place de la boucle : temps fixe, hasard à graine. Le visiteur ne charge jamais ce script.
+  const pilote = document.createElement('script');
+  pilote.src = 'outils/tournage.js';
+  document.body.append(pilote);
+} else requestAnimationFrame(boucle);
 
 </script>
 </body>
