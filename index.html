@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Le labyrinthe du code · formation M7 vibe coding</title>
+<link rel="icon" href="data:,"><!-- provisoire : vraie icône à l'étape B6 -->
+<!--
+  Bande-annonce jouable du M7 vibe coding. Page tirée du « Labyrinthe du code »
+  (atelier_vibe_coding_1j, commit 4f0ff45), dont les scripts sont copiés dans jeu/.
+  Une partie sans pouvoir, au niveau 1 ; la mort, la porte « PUBLIER » ou le
+  plafond de durée émettent l'évènement `fin-partie` (detail.raison : 'mort',
+  'porte' ou 'plafond'), qui lance la bande-annonce (étape B2).
+-->
+<style>
+  /* Charte J4 « salle des machines sur carte mère » : mêmes teintes que LabyDecor.PALETTE (decor.js). */
+  :root { --encre: #f3e9cf; --accent: #ffb000; --laiton: #c9a24a; --laiton-clair: #f0d385;
+    --laiton-sombre: #6e5118; --phosphore: #7ee0a3; --fond: #060d0a;
+    --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--encre);
+    font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
+  #scene { position: relative; width: 100vw; height: 100vh; display: flex;
+    align-items: center; justify-content: center; }
+  canvas { width: min(100vw, 177.78vh); height: auto; max-height: 100vh; display: block; }
+  /* Voile = écran cathodique : lignes de balayage, coins assombris, cadre de laiton. */
+  .voile { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: safe center; gap: clamp(0.35rem, 1.5vh, 0.7rem);
+    text-align: center; overflow-y: auto;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px), rgba(6, 13, 10, 0.9);
+    box-shadow: inset 0 0 0 2px rgba(201,162,74,0.45), inset 0 0 140px rgba(0,0,0,0.85);
+    padding: clamp(0.5rem, 2vh, 1rem); }
+  .voile[hidden] { display: none; }
+  h1 { font-family: var(--mono); font-size: clamp(1.05rem, min(4vw, 4.8vh), 2.1rem); margin: 0; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--accent); text-shadow: 0 0 14px rgba(255,176,0,0.5); }
+  .sous-titre { margin: 0; opacity: 0.85; font-style: italic; max-width: 34rem;
+    font-size: clamp(0.75rem, 2.2vh, 1rem); line-height: 1.35; }
+  button { font: inherit; cursor: pointer; }
+  .jouer { font-family: var(--mono); color: #1f1606; border: 1px solid var(--laiton-sombre); border-radius: 0.4rem;
+    background: linear-gradient(var(--laiton-clair), var(--laiton) 55%, #8a6a24);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 0 18px rgba(255,176,0,0.25);
+    padding: clamp(0.45rem, 1.4vh, 0.7rem) clamp(1.2rem, 3vw, 2.2rem);
+    font-size: clamp(0.85rem, 2.2vh, 1.05rem); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .jouer:hover { filter: brightness(1.1); }
+  .jouer:focus-visible { outline: 2px solid var(--phosphore); outline-offset: 3px; }
+  /* Commandes de l'écran d'accueil : une touche par ligne, lisible d'un coup d'œil. */
+  .commandes { display: grid; gap: 0.35rem; font-family: var(--mono); font-size: clamp(0.8rem, 2.2vh, 1rem); }
+  .commandes p { margin: 0; }
+  .commandes[hidden] { display: none; }
+  kbd { display: inline-block; min-width: 1.9em; padding: 0.1em 0.35em; border: 1px solid var(--laiton);
+    border-bottom-width: 3px; border-radius: 0.3rem; color: var(--accent); font-family: var(--mono); text-align: center; }
+  .indice { font-size: 0.72rem; opacity: 0.6; max-width: 32rem; margin: 0; }
+  .score-final { font-family: var(--mono); font-size: 2.6rem; font-weight: 700; color: var(--phosphore); margin: 0;
+    text-shadow: 0 0 14px rgba(126,224,163,0.5); }
+  .detail-fin { opacity: 0.85; margin: 0; }
+  /* Épitaphe : le voile s'assombrit en fondu sur la scène figée, puis la phrase apparaît. */
+  .epitaphe { opacity: 0; transition: opacity 0.8s ease; gap: 1.6rem; }
+  .epitaphe.visible { opacity: 1; }
+  .phrase-epitaphe { font-family: var(--mono); font-size: clamp(1.2rem, 3.6vw, 2rem); line-height: 1.35;
+    color: var(--accent); text-shadow: 0 0 14px rgba(255,176,0,0.5); max-width: 30ch; margin: 0;
+    opacity: 0; transform: translateY(0.4rem); transition: opacity 0.6s ease 0.7s, transform 0.6s ease 0.7s; }
+  .epitaphe.visible .phrase-epitaphe { opacity: 1; transform: none; }
+  .epitaphe .indice { opacity: 0; transition: opacity 0.4s ease 1s; }
+  .epitaphe.visible .indice { opacity: 0.6; }
+  .cause-fin { font-family: var(--mono); color: var(--laiton-clair); margin: 0; max-width: 34rem; font-size: 0.9rem; }
+  .boutons-fin { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+  .secondaire { font-family: var(--mono); color: var(--laiton-clair); background: transparent;
+    border: 1px solid var(--laiton); border-radius: 0.4rem; padding: 0.7rem 1.2rem; font-size: 0.85rem;
+    letter-spacing: 0.04em; text-transform: uppercase; }
+  .secondaire:hover { background: rgba(201,162,74,0.12); }
+  .secondaire:focus-visible { outline: 2px solid var(--phosphore); outline-offset: 3px; }
+  /* Commandes tactiles (J6) : deux pavés posés sur le jeu, montrés seulement sur
+     écran tactile, pendant la partie et hors pause. ◀ ▶ à gauche ; ⚡ au-dessus de
+     ▼ ▲ à droite. Translucides, pour laisser voir le labyrinthe dessous. */
+  #tactile { position: absolute; inset: auto 0 0 0; z-index: 5; display: flex; justify-content: space-between;
+    align-items: flex-end; pointer-events: none;
+    padding: 0 max(3vw, env(safe-area-inset-right, 0px)) max(3vh, env(safe-area-inset-bottom, 0px)) max(3vw, env(safe-area-inset-left, 0px)); }
+  #tactile[hidden] { display: none; }
+  .pave { display: grid; gap: 0.6rem; grid-auto-flow: column; align-items: end; pointer-events: auto; }
+  .pave.droite { grid-template-columns: repeat(2, auto); grid-auto-flow: row; }
+  .pave.droite #bouton-tir { grid-column: 2; }
+  .pave button { width: clamp(3.4rem, 11vmin, 4.6rem); height: clamp(3.4rem, 11vmin, 4.6rem); padding: 0;
+    display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--laiton);
+    background: rgba(6,13,10,0.5); color: var(--laiton-clair); font-size: 1.5rem;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .pave button svg { width: 55%; height: 55%; pointer-events: none; }
+  .pave button.appuye { background: rgba(201,162,74,0.35); border-color: var(--accent); }
+  #bouton-tir { border-color: var(--accent); color: var(--accent); }
+  .pave button[hidden] { display: none; }
+  /* Haut-parleur (J6), toujours visible : posé dans le bandeau du canvas, entre
+     « NIVEAU » et le compteur de sauvegardes (x = 782 à 810 sur 960, y = 6 à 34 sur 540).
+     --cw et --ch : taille affichée du canvas, qui garde son rapport 16:9. */
+  #son { --cw: min(100vw, 177.78vh); --ch: min(56.25vw, 100vh);
+    position: absolute; z-index: 7; padding: 0; display: grid; place-items: center;
+    left: calc(50% + var(--cw) * (782 / 960 - 0.5)); top: calc(50% - var(--ch) / 2 + var(--ch) * 6 / 540);
+    width: max(22px, calc(var(--cw) * 28 / 960)); height: max(22px, calc(var(--cw) * 28 / 960));
+    border-radius: 50%; border: 1px solid var(--laiton); background: rgba(6,13,10,0.85); color: var(--laiton-clair); }
+  #son svg { width: 70%; height: 70%; }
+  #son.muet { color: #8a7a5a; border-color: var(--laiton-sombre); }
+  #son:focus-visible { outline: 2px solid var(--phosphore); outline-offset: 2px; }
+  /* Panneau du son, ouvert par l'icône : son bord droit sous celui de l'icône (x = 810). */
+  #panneau-son { --cw: min(100vw, 177.78vh); --ch: min(56.25vw, 100vh);
+    position: absolute; z-index: 8; width: min(16rem, 80vw); display: grid; gap: 0.55rem;
+    left: calc(50% + var(--cw) * (810 / 960 - 0.5)); top: calc(50% - var(--ch) / 2 + var(--ch) * 42 / 540);
+    transform: translateX(-100%); padding: 0.75rem 0.9rem; border: 1px solid var(--laiton); border-radius: 0.5rem;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px), rgba(6, 13, 10, 0.95);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.6); font-family: var(--mono); font-size: 0.8rem; }
+  #panneau-son[hidden] { display: none; }
+  #panneau-son label { display: grid; grid-template-columns: 5.2rem 1fr 2.8rem; align-items: center; gap: 0.5rem; color: var(--laiton-clair); }
+  #panneau-son input { accent-color: var(--accent); width: 100%; }
+  #panneau-son output { text-align: right; color: var(--accent); }
+  #panneau-son .secondaire { padding: 0.45rem 0.8rem; font-size: 0.75rem; }
+  #panneau-son .indice { text-align: center; }
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas id="jeu" width="960" height="540" aria-label="Labyrinthe en vue de profil : avance, saute, grimpe aux échelles, atteins la porte PUBLIER"></canvas>
+
+  <div class="voile" id="accueil">
+    <h1>Le labyrinthe du code</h1>
+    <p class="sous-titre">Trouve la porte « PUBLIER ». Tu n’as qu’une vie.</p>
+    <div class="commandes" id="commandes-clavier">
+      <p><kbd>←</kbd> <kbd>→</kbd> courir</p>
+      <p><kbd>↑</kbd> sauter, grimper aux échelles</p>
+      <p><kbd>↓</kbd> descendre</p>
+    </div>
+    <div class="commandes" id="commandes-tactile" hidden>
+      <p>Boutons de gauche : courir</p>
+      <p>Bouton du haut, à droite : sauter, grimper</p>
+    </div>
+    <button class="jouer" id="bouton-jouer" type="button">Entrer</button>
+  </div>
+
+  <div class="voile epitaphe" id="epitaphe" hidden aria-live="polite">
+    <p class="phrase-epitaphe" id="epitaphe-texte"></p>
+    <p class="indice">Une touche ou un toucher pour continuer</p>
+  </div>
+
+  <div class="voile" id="fin" hidden>
+    <h1 id="fin-titre">Partie terminée</h1>
+    <p class="cause-fin" id="fin-cause"></p>
+    <p class="score-final"><span id="fin-score">0</span> points</p>
+    <p class="detail-fin" id="fin-detail"></p>
+    <p class="indice">Provisoire : la bande-annonce prendra la place de cet écran (étape B2).</p>
+    <div class="boutons-fin">
+      <button class="jouer" id="bouton-rejouer" type="button">Rejouer</button>
+    </div>
+  </div>
+
+  <div class="voile" id="pause" hidden>
+    <h1>En pause</h1>
+    <p class="sous-titre" id="pause-texte">Le jeu est en pause.</p>
+    <button class="jouer" id="bouton-reprendre" type="button" hidden>Reprendre</button>
+  </div>
+
+  <div id="tactile" hidden>
+    <div class="pave gauche">
+      <button type="button" data-touche="ArrowLeft" data-angle="0" aria-label="Aller à gauche"></button>
+      <button type="button" data-touche="ArrowRight" data-angle="180" aria-label="Aller à droite"></button>
+    </div>
+    <div class="pave droite">
+      <button id="bouton-tir" type="button" aria-label="Tirer" hidden>⚡</button>
+      <button type="button" data-touche="ArrowDown" data-angle="270" aria-label="Descendre"></button>
+      <button type="button" data-touche="ArrowUp" data-angle="90" aria-label="Sauter, ou monter à une échelle"></button>
+    </div>
+  </div>
+  <button id="son" type="button" aria-label="Réglages du son" aria-expanded="false" aria-controls="panneau-son"></button>
+  <div id="panneau-son" role="dialog" aria-label="Réglages du son" hidden>
+    <label>Musique <input id="volume-musique" type="range" min="0" max="100" step="5"> <output id="valeur-musique"></output></label>
+    <label>Bruitages <input id="volume-effets" type="range" min="0" max="100" step="5"> <output id="valeur-effets"></output></label>
+    <button class="secondaire" id="bouton-muet" type="button"></button>
+    <p class="indice">Le jeu attend pendant le réglage · M coupe · Échap ferme</p>
+  </div>
+
+</div>
+
+<script src="jeu/moteur.js"></script>
+<script src="jeu/generation.js"></script>
+<script src="jeu/solveur.js"></script>
+<script src="jeu/decor.js"></script>
+<script src="jeu/personnages.js"></script>
+<script src="jeu/mort.js"></script>
+<script src="jeu/ennemis.js"></script>
+<script src="jeu/partition.js"></script>
+<script src="jeu/son.js"></script>
+<script>
+'use strict';
+
+/* ==========================================================
+   Le labyrinthe du code — vue de profil, niveaux infinis.
+
+   Contrôles : ← → ou Q/D pour courir, Espace pour sauter, ↑/W pour
+   grimper à une échelle (ou sauter s'il n'y en a pas), ↓/S pour
+   descendre, X pour tirer (pouvoir Projectile). Sur écran tactile : pavés
+   ◀ ▶ à gauche, ▼ ▲ et ⚡ à droite ; un appui sur le canvas saute aussi.
+   index.html?essai ouvre le niveau d'essai de moteur.js, sans obscurité,
+   pour régler les commandes. M ou l'icône haut-parleur coupe le son.
+   ========================================================== */
+
+// Physique dans moteur.js, génération dans generation.js, solvabilité dans solveur.js,
+// habillage dans decor.js, personnages dans personnages.js, ennemis dans ennemis.js
+// (chargés juste avant, testés par vitest).
+const { TILE, SOLIDE, VIDE, ECHELLE, TROU, LEURRE, estSolide } = LabyMoteur;
+const P = LabyDecor.PALETTE;
+const LARGEUR = 960, HAUTEUR = 540;
+const COULEURS = {
+  encre: '#f3e9cf', accent: P.ambre, danger: P.danger,
+  sauvegarde: P.phosphore, popup: '#ff8fb1', // popup : la « pub » que tire le Pop-up
+};
+const POLICE = 'ui-monospace, Menlo, Consolas, monospace';
+const POUVOIRS = [
+  ['vision', 'Vision'], ['projectile', 'Projectile'], ['reparation', 'Réparation'],
+  ['plan', 'Plan'], ['partage', 'Partage'], ['compagnon', 'Compagnon'],
+];
+const PLAFOND_PARTIE = 90; // s : au-delà, la bande-annonce part quand même
+const SCORE_SAUVEGARDE = 100, SCORE_ENNEMI = 50, SCORE_NIVEAU = 250;
+const parametres = new URLSearchParams(location.search);
+const modeEssai = parametres.has('essai');
+// Halo : rayon dégagé autour du joueur, en tuiles, puis fondu au noir sur 0,75 tuile
+// (décidé par Antonin le 2026-12-04 : 1 tuile sans Vision, 6 avec).
+const HALO = { sans: 1, avec: 6, fondu: 0.75 };
+// Pouvoirs forcés hors partie normale (mode tournage, étape B3) ; vide pour le visiteur.
+const pouvoirsDEssai = new Set();
+const aVision = () => aPouvoir('vision');
+// Couleurs de l'inspecteur du navigateur (contenu bleu, marge orange, remplissage vert).
+const INSPECTEUR = { mur: 'rgba(111,168,220,0.9)', echelle: 'rgba(147,196,125,0.95)', trou: 'rgba(246,178,107,0.95)', cible: '#8ec5ff' };
+// Hallucinations et Fenêtre de contexte (J3b) : valeurs par défaut de moteur.js.
+// Écrans allumés (J6) : îlots de lumière faible accrochés au mur, gardés par Antonin
+// après essai le 2026-12-04, lumière 0,5.
+// `lumiere` : part du noir effacée autour de l'écran (0 rien, 1 tout) ; `portee` : rayon de l'îlot, en tuiles.
+const ECRANS = { actifs: true, lumiere: 0.5, portee: 2.4 };
+const REGLAGES = {
+  tremblement: LabyMoteur.TREMBLEMENT,
+  fraction: LabyMoteur.FENETRE.fraction,
+};
+
+const canvas = document.getElementById('jeu');
+const ctx = canvas.getContext('2d');
+const el = (id) => document.getElementById(id);
+
+let pouvoirs = [];
+let etat = 'accueil';           // accueil | jeu | mort | fin
+let mort = null;                // { t, braises, cause, epitaphe } du contact à l'écran de fin
+let pauseOrigine = null;        // null | 'local'
+let niveau = 1;
+let score = 0;
+let vies = 1;
+let reparationDisponible = false;
+let sauvegardes = 0;
+let munitions = 0;              // réserve commune de l'arme (Projectile) et du drone (Compagnon) : 3 par disquette
+let alerteMunitions = 0;        // le compteur clignote en rouge après un tir à vide
+let meilleur = lireMeilleur();
+
+const joueur = LabyMoteur.nouveauJoueur();
+// localStorage peut lever une erreur dans un cadre isolé : on s'en passe alors.
+const stockage = (() => { try { return window.localStorage; } catch { return null; } })();
+// Personnage fixe (question 4 du PLAN : Amara, le choix par défaut du jeu).
+const perso = LabyPersonnages.parId('amara');
+// Musique et bruitages (son.js) : rien ne sonne avant le clic sur « Entrer » ;
+// le choix « muet » mémorisé prime.
+const son = LabySon.creer(window.AudioContext || window.webkitAudioContext, stockage, false);
+const alertes = { bip: 0, front: 0, tic: -1 }; // minuteries des signaux sonores (sonar, front, chrono)
+let tuile = { cols: 34, rows: 13, grille: [], sortie: { c: 1, r: 1 }, spawn: { c: 1, r: 1 } };
+let ennemis = [];
+let projectiles = [];           // projectiles du joueur ET des pop-ups
+let butins = [];                // sauvegardes
+let ecransAllumes = [];         // { c, r } : cases des écrans (LabyDecor.placerEcrans)
+let drone = null;
+let intervalleDrone = 0;
+let recharge = 0;
+let banniere = null;            // { texte, jusqu } — annonce de niveau
+let eclats = [];
+let flash = 0;
+let tempsNiveau = 0;            // secondes de jeu depuis l'entrée dans le niveau (pauses exclues)
+let reparationsNiveau = 0;      // sauvetages par Réparation dans ce niveau (relevé)
+let fenetre = null;             // Fenêtre de contexte : { delai, vitesse }, null en mode essai
+const camera = { x: 0, y: 0 };
+
+const aPouvoir = (nom) => pouvoirs.includes(nom) || pouvoirsDEssai.has(nom);
+const pouvoirsActifs = () => POUVOIRS.map(([nom]) => nom).filter(aPouvoir);
+const scoreAffiche = () => Math.round(score * (aPouvoir('partage') ? 2 : 1));
+function lireMeilleur() { try { return Number(localStorage.getItem('labyrinthe-code-meilleur') || 0) || 0; } catch { return 0; } }
+function sauverMeilleur(v) { try { localStorage.setItem('labyrinthe-code-meilleur', String(v)); } catch {} }
+
+
+/* ---------- Fin de partie ----------
+   La page n'a plus d'application hôte : la fin de partie émet `fin-partie`
+   (detail : raison 'mort' | 'porte' | 'plafond', score, niveau), que la
+   bande-annonce écoute (étape B2). */
+function signalerFin(raison, scoreFinal) {
+  window.dispatchEvent(new CustomEvent('fin-partie', { detail: { raison, score: scoreFinal, niveau } }));
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && etat === 'jeu' && pauseOrigine === null) {
+    pauseOrigine = 'local';
+    afficherPause();
+  }
+  son.silence('pause', pauseOrigine !== null);
+  son.silence('cache', document.hidden); // minuteries bridées en arrière-plan : la musique hacherait
+});
+
+const ICONE_SON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICONE_MUET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+
+function afficherSon() {
+  const muet = son.estMuet();
+  const b = el('son');
+  b.innerHTML = muet ? ICONE_MUET : ICONE_SON;
+  b.classList.toggle('muet', muet);
+  b.title = `Réglages du son${muet ? ' (coupé)' : ''} · M pour couper ou rétablir`;
+  el('bouton-muet').textContent = muet ? 'Rétablir le son' : 'Couper le son';
+}
+
+function basculerSon() {
+  son.basculer(); // avant « Entrer », seul le choix change : la musique part au clic d'entrée
+  afficherSon();
+}
+
+/* Panneau du son : deux curseurs (musique, bruitages) et le bouton couper.
+   Ouvert, il fige la partie (sans voile de pause) : on règle sans mourir, et
+   les flèches vont au curseur, pas au joueur. La musique, elle, continue :
+   on entend ce qu'on règle. */
+let panneauSon = false;
+
+function ouvrirPanneauSon(ouvert) {
+  panneauSon = ouvert;
+  el('panneau-son').hidden = !ouvert;
+  el('son').setAttribute('aria-expanded', String(ouvert));
+  touches.clear(); doigts.clear(); majBoutonsAppuyes(); // aucune touche ne reste enfoncée
+  if (ouvert) {
+    for (const canal of ['musique', 'effets']) {
+      const v = Math.round(son.volumes()[canal] * 100);
+      el(`volume-${canal}`).value = String(v);
+      el(`valeur-${canal}`).textContent = `${v} %`;
+    }
+    el('volume-musique').focus();
+  } else if (el('panneau-son').contains(document.activeElement)) {
+    document.activeElement.blur(); // rend les flèches au jeu
+  }
+}
+
+for (const canal of ['musique', 'effets']) {
+  el(`volume-${canal}`).addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    son.regler(canal, v / 100);
+    el(`valeur-${canal}`).textContent = `${v} %`;
+    if (v > 0 && son.estMuet()) basculerSon(); // monter un curseur rétablit le son
+  });
+}
+// Un échantillon au relâcher, pour entendre le niveau des bruitages.
+el('volume-effets').addEventListener('change', () => son.jouer('disquette'));
+el('bouton-muet').addEventListener('click', basculerSon);
+// Un clic hors du panneau et de l'icône le ferme, et s'arrête là : sur le canvas, il ferait sauter.
+window.addEventListener('pointerdown', (e) => {
+  if (!panneauSon || e.target.closest('#panneau-son, #son')) return;
+  ouvrirPanneauSon(false);
+  e.stopPropagation();
+}, true);
+
+function afficherPause() {
+  el('bouton-reprendre').hidden = pauseOrigine !== 'local';
+  el('pause').hidden = false;
+}
+function cacherPause() { el('pause').hidden = true; }
+
+function silhouetteSVG(obtenu) {
+  const corps = 'M32 6a13 13 0 1 1-.01 0 Z M14 60c0-12 8-19 18-19s18 7 18 19Z';
+  const couleur = obtenu ? '#ffb000' : '#3d5247';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="${couleur}" d="${corps}"/></svg>`;
+}
+
+function dessinerGalerie() {
+  el('bouton-tir').hidden = !aPouvoir('projectile');
+}
+
+/* ========== Cycle de vie d'une partie ========== */
+
+function demarrePartie() {
+  niveau = 1; score = 0; sauvegardes = 0; munitions = 0; // 0 au départ, gardée d'un niveau à l'autre
+  vies = 1; reparationDisponible = aPouvoir('reparation');
+  etat = 'jeu';
+  mort = null;
+  chargerNiveau(1);
+  el('accueil').hidden = true;
+  el('fin').hidden = true;
+  cacherEpitaphe();
+  cacherPause();
+  dessinerGalerie();
+}
+
+function chargerNiveau(n) {
+  niveau = n;
+  tuile = modeEssai
+    ? LabyGeneration.niveauDepuisTexte([...LabyGeneration.NIVEAU_ESSAI])
+    : LabySolveur.genererNiveauSoluble(n); // jamais de niveau impossible (solveur.js)
+  LabyMoteur.placerAuDepart(joueur, tuile);
+  joueur.invulnerable = 1.5;
+  ennemis = tuile.ennemis;
+  projectiles = [];
+  butins = tuile.butins;
+  ecransAllumes = LabyDecor.placerEcrans(tuile);
+  drone = null; intervalleDrone = 3; recharge = 0; eclats = [];
+  tempsNiveau = 0; reparationsNiveau = 0;
+  alertes.bip = 0; alertes.front = 0; alertes.tic = -1;
+  fenetre = modeEssai ? null : LabyMoteur.reglerFenetre(n, pouvoirsActifs(), REGLAGES.fraction); // 5 s, 15 s avec Plan ou Compagnon, 45 s avec les deux
+  banniere = { texte: modeEssai ? 'Niveau d’essai' : `Niveau ${n}`, jusqu: performance.now() + 1400 };
+  camera.x = Math.max(0, Math.min(tuile.cols * TILE - LARGEUR, joueur.x - LARGEUR / 2));
+  camera.y = Math.max(0, Math.min(tuile.rows * TILE - HAUTEUR, joueur.y - HAUTEUR / 2));
+}
+
+function terminerPartie(raison = 'mort') {
+  etat = 'fin';
+  const final = scoreAffiche();
+  if (final > meilleur) { meilleur = final; sauverMeilleur(meilleur); }
+  cacherEpitaphe();
+  el('fin-titre').textContent = raison === 'porte' ? 'Sortie trouvée dans le noir !' : 'Le labyrinthe t’a eu…';
+  el('fin-cause').textContent = mort ? `« ${LabyMort.epitaphe(mort.cause)} »` : '';
+  el('fin-score').textContent = String(final);
+  el('fin-detail').textContent = `Niveau ${niveau} · ${sauvegardes} sauvegarde${sauvegardes > 1 ? 's' : ''} · record : ${meilleur}`;
+  el('fin').hidden = false;
+  signalerFin(raison, final);
+}
+
+/* ========== Entrées ========== */
+
+const touches = new Set();
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) { basculerSon(); return; }
+  if (panneauSon) { if (e.code === 'Escape') ouvrirPanneauSon(false); return; } // les touches vont au panneau
+  if (etat === 'mort') { if (!e.repeat) passerEpitaphe(); return; } // le monde est figé : une touche ne sert qu'à passer
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyX') { tirer(); return; }
+  touches.add(e.code);
+  // ↑ saute aussi, mais c'est le moteur qui en décide (pas d'échelle à portée).
+  if (e.code === 'Space' && !e.repeat) joueur.tamponSaut = LabyMoteur.TAMPON_SAUT;
+});
+window.addEventListener('keyup', (e) => touches.delete(e.code));
+
+canvas.addEventListener('pointerdown', () => { joueur.tamponSaut = LabyMoteur.TAMPON_SAUT; });
+el('epitaphe').addEventListener('pointerdown', passerEpitaphe);
+el('bouton-jouer').addEventListener('click', () => { son.demarrer(); demarrePartie(); }); // le clic autorise le son (autoplay)
+el('bouton-rejouer').addEventListener('click', demarrePartie);
+el('bouton-reprendre').addEventListener('click', () => { pauseOrigine = null; cacherPause(); son.silence('pause', false); });
+// blur : sans lui, Espace (le saut) rappuierait sur l'icône qui garde le focus.
+el('son').addEventListener('click', () => ouvrirPanneauSon(!panneauSon));
+el('bouton-tir').addEventListener('pointerdown', (e) => { e.preventDefault(); tirer(); });
+
+/* ---------- Commandes tactiles (J6) ----------
+   Chaque doigt posé sur un bouton enfonce la touche du clavier qu'il imite
+   (▲ = ↑ : monte à une échelle, saute sinon). Un doigt peut glisser d'un
+   bouton à l'autre : la capture implicite du tactile est relâchée, et le
+   bouton sous le doigt fait foi. Deux doigts sur deux boutons tiennent
+   deux touches à la fois. */
+const doigts = new Map();        // pointerId → code de touche tenu par ce doigt
+const enfonce = (code) => touches.has(code) || [...doigts.values()].includes(code);
+let tactile = matchMedia('(pointer: coarse)').matches;
+let tactileAffiche = false;
+
+const FLECHE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+for (const b of document.querySelectorAll('#tactile [data-touche]')) {
+  b.innerHTML = FLECHE;
+  b.firstChild.style.transform = `rotate(${b.dataset.angle}deg)`;
+}
+
+function majBoutonsAppuyes() {
+  const tenues = new Set(doigts.values());
+  for (const b of document.querySelectorAll('#tactile [data-touche]')) b.classList.toggle('appuye', tenues.has(b.dataset.touche));
+}
+
+function poserDoigt(e) {
+  const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#tactile [data-touche]');
+  if (b) doigts.set(e.pointerId, b.dataset.touche); else doigts.delete(e.pointerId);
+  majBoutonsAppuyes();
+}
+
+function leverDoigt(e) {
+  doigts.delete(e.pointerId);
+  majBoutonsAppuyes();
+}
+
+const zoneTactile = el('tactile');
+zoneTactile.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('[data-touche]')) return; // ⚡ a son propre écouteur
+  e.preventDefault();
+  if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+  poserDoigt(e);
+});
+// Sur la fenêtre : un doigt qui sort des pavés passe au-dessus du canvas, et doit y lâcher sa touche.
+window.addEventListener('pointermove', (e) => { if (doigts.has(e.pointerId)) poserDoigt(e); });
+window.addEventListener('pointerup', leverDoigt);
+window.addEventListener('pointercancel', leverDoigt);
+zoneTactile.addEventListener('contextmenu', (e) => e.preventDefault()); // appui long : pas de menu
+
+// Un premier toucher révèle les pavés, même si l'écran ne s'est pas déclaré tactile.
+window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') tactile = true; }, true);
+
+/** Pavés visibles sur écran tactile, pendant la partie et hors pause ; masqués, ils lâchent tout. */
+function majTactile() {
+  const voulu = tactile && etat === 'jeu' && pauseOrigine === null && !panneauSon;
+  if (voulu === tactileAffiche) return;
+  tactileAffiche = voulu;
+  zoneTactile.hidden = !voulu;
+  if (!voulu) { doigts.clear(); majBoutonsAppuyes(); }
+}
+
+function tirer() {
+  if (etat !== 'jeu' || pauseOrigine !== null) return;
+  if (!aPouvoir('projectile') || recharge > 0) return;
+  if (munitions <= 0) { alerteMunitions = 0.6; return; } // à vide : ramasser des disquettes
+  munitions -= 1;
+  projectiles.push({ x: joueur.x + joueur.w / 2, y: joueur.y + joueur.h / 2 - 3, vx: 560 * joueur.face, propriete: 'joueur', w: 16, h: 6 });
+  recharge = 0.75;
+  son.jouer('tir');
+}
+
+/** Drone du Compagnon : corps vert, deux bras à hélices qui tournoient, léger
+ *  flottement ; l'œil, tourné comme le personnage, vire au rouge à court de munitions. */
+function dessinerDrone(t) {
+  const x = drone.x, y = drone.y + Math.sin(t * 4) * 2.5;
+  ctx.save();
+  ctx.fillStyle = '#4d6b58';
+  ctx.fillRect(x - 15, y - 5, 30, 2.5);                     // bras
+  ctx.fillStyle = 'rgba(200,255,220,0.55)';
+  for (const bout of [-15, 15]) {                            // hélices
+    const l = 5 + 6 * Math.abs(Math.sin(t * 38 + bout));
+    ctx.fillRect(x + bout - l / 2, y - 8, l, 1.5);
+  }
+  ctx.fillStyle = '#8be0a5';
+  ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = munitions > 0 ? '#eafff0' : COULEURS.danger;
+  ctx.beginPath(); ctx.arc(x + 2.5 * joueur.face, y, 2.5, 0, Math.PI * 2); ctx.fill();
+  if (drone.eclair > 0) {                                    // éclair de tir
+    ctx.fillStyle = `rgba(234,255,240,${drone.eclair / 0.12})`;
+    ctx.beginPath(); ctx.arc(x, y + 8, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ========== Physique et règles ========== */
+
+// Un leurre arrête ennemis et projectiles comme la roche : rien ne le trahit, sauf de marcher dessus.
+const solide = (c, r) => estSolide(LabyMoteur.tuileCode(tuile, c, r));
+const frontActuel = () => LabyMoteur.positionFront(fenetre, tempsNiveau);
+
+/** `cause` : trou, front, bug, virus, pop ou tir (épitaphe propre à chacune, mort.js). */
+function tuer(cause) {
+  if (etat !== 'jeu' || joueur.invulnerable > 0) return; // une seule mort, une seule entrée au relevé
+  if (reparationDisponible) {
+    reparationDisponible = false;
+    reparationsNiveau += 1;
+    joueur.invulnerable = 1.6;
+    flash = 0.35;
+    for (let i = 0; i < 10; i++) eclats.push({ x: joueur.x + joueur.w / 2, y: joueur.y + joueur.h / 2, vx: (Math.random() - 0.5) * 380, vy: -Math.random() * 320, vie: 0.7, couleur: '#7ee0a3' });
+    son.jouer('reparation');
+    return;
+  }
+  commencerMort(cause);
+}
+
+/* Mort en court-circuit (J6) : le monde se fige, le héros grille pendant
+   LabyMort.DUREE_MORT secondes ; puis l'épitaphe (phrase propre à la cause,
+   LabyMort.DUREE_EPITAPHE secondes, passable), puis l'écran de fin. */
+function commencerMort(cause) {
+  etat = 'mort';
+  mort = { t: 0, braises: false, cause, epitaphe: false };
+  son.jouer('mort'); // calé sur l'animation : bourdonnement haché, puis « pof » et grésillement
+  const cx = joueur.x + joueur.w / 2, cy = joueur.y + joueur.h / 2;
+  for (let i = 0; i < 16; i++) {
+    eclats.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 380, vie: 0.6, couleur: i % 2 ? P.arc : P.ambreDoux });
+  }
+}
+
+function majMort(dt) {
+  mort.t += dt;
+  if (!mort.braises && mort.t >= LabyMort.FIN_CHOC) {
+    mort.braises = true; // il noircit : une gerbe de braises
+    const cx = joueur.x + joueur.w / 2, cy = joueur.y + joueur.h * 0.4;
+    for (let i = 0; i < 12; i++) {
+      eclats.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 220, vie: 0.7, couleur: i % 3 ? '#ff7a2f' : '#ffd36b' });
+    }
+  }
+  for (const e of eclats) { e.vy += 700 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vie -= dt; }
+  eclats = eclats.filter((e) => e.vie > 0);
+  const phase = LabyMort.phaseMort(mort.t);
+  if (phase === 'epitaphe' && !mort.epitaphe) montrerEpitaphe();
+  if (phase === 'fin') terminerPartie();
+}
+
+function montrerEpitaphe() {
+  mort.epitaphe = true;
+  el('epitaphe-texte').textContent = LabyMort.epitaphe(mort.cause);
+  const voile = el('epitaphe');
+  voile.hidden = false;
+  void voile.offsetWidth; // force le rendu de l'état transparent, sans quoi le fondu ne se jouerait pas
+  voile.classList.add('visible');
+}
+
+function cacherEpitaphe() {
+  el('epitaphe').hidden = true;
+  el('epitaphe').classList.remove('visible');
+}
+
+/** Touche ou toucher pendant l'épitaphe : on passe à l'écran de fin, une fois la phrase apparue. */
+function passerEpitaphe() {
+  if (etat !== 'mort' || !mort.epitaphe || pauseOrigine !== null) return;
+  if (mort.t >= LabyMort.DUREE_MORT + LabyMort.PASSER_APRES) terminerPartie();
+}
+
+function maj(dt) {
+  if (joueur.invulnerable > 0) joueur.invulnerable -= dt;
+  if (recharge > 0) recharge -= dt;
+  if (alerteMunitions > 0) alerteMunitions -= dt;
+  if (flash > 0) flash -= dt;
+
+  // Physique du joueur (moteur.js) ; un trou touché est mortel.
+  const entrees = {
+    gauche: enfonce('ArrowLeft') || touches.has('KeyQ') || touches.has('KeyA'),
+    droite: enfonce('ArrowRight') || touches.has('KeyD'),
+    monter: enfonce('ArrowUp') || touches.has('KeyW'),
+    descendre: enfonce('ArrowDown') || touches.has('KeyS'),
+  };
+  const vyAvant = joueur.vy;
+  if (LabyMoteur.avancerJoueur(joueur, entrees, dt, tuile)) { tuer('trou'); return; }
+  // Saut : la vitesse verticale vient de basculer vers −SAUT (le moteur n'annonce rien).
+  const seuilSaut = -LabyMoteur.SAUT / 2;
+  if (vyAvant > seuilSaut && joueur.vy < seuilSaut) son.jouer('saut');
+
+  // Hallucinations : la foulée lance le tremblement ; à la fin, le leurre s'effondre.
+  LabyMoteur.foulerLeurres(joueur, tuile, REGLAGES.tremblement);
+  const effondres = LabyMoteur.majLeurres(tuile, dt);
+  if (effondres.length > 0) son.jouer('effondrement');
+  for (const l of effondres) {
+    for (const k of l.cases) {
+      for (let i = 0; i < 5; i++) eclats.push({ x: (k.c + Math.random()) * TILE, y: k.r * TILE + 6, vx: (Math.random() - 0.5) * 120, vy: Math.random() * 80, vie: 0.7, couleur: i % 2 ? P.circuitClair : P.laiton });
+    }
+  }
+
+  // Fenêtre de contexte : quand le chrono tombe à zéro, le front part de la
+  // gauche ; être rattrapé tue (Réparation n'offre qu'un sursis).
+  tempsNiveau += dt;
+  if (tempsNiveau > PLAFOND_PARTIE) { terminerPartie('plafond'); return; }
+  const front = frontActuel();
+  if (front !== null && joueur.x < front) { tuer('front'); if (etat !== 'jeu') return; }
+
+  // Caméra
+  camera.x = Math.max(0, Math.min(tuile.cols * TILE - LARGEUR, joueur.x + joueur.w / 2 - LARGEUR / 2));
+  camera.y = Math.max(0, Math.min(tuile.rows * TILE - HAUTEUR, joueur.y + joueur.h / 2 - HAUTEUR / 2));
+
+  // Sauvegardes
+  for (const b of butins) {
+    if (b.pris) continue;
+    if (Math.hypot(b.x - (joueur.x + joueur.w / 2), b.y - (joueur.y + joueur.h / 2)) < 30) {
+      b.pris = true;
+      sauvegardes += 1;
+      munitions += LabyMoteur.MUNITIONS_PAR_DISQUETTE;
+      score += SCORE_SAUVEGARDE;
+      son.jouer('disquette');
+      eclats.push(...Array.from({ length: 6 }, () => ({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 260, vie: 0.5, couleur: COULEURS.sauvegarde })));
+    }
+  }
+
+  // Porte PUBLIER
+  if (LabyMoteur.touchePorte(joueur, tuile)) {
+    score += SCORE_NIVEAU;
+    son.jouer('porte');
+    terminerPartie('porte');
+    return;
+  }
+
+  // Ennemis
+  for (const e of ennemis) {
+    if (e.mort) continue;
+    const ey = e.y - TILE * 0.72;
+    if (e.type === 'bug') {
+      const prochain = e.x + e.dir * e.v * dt;
+      const colonne = Math.floor((prochain + (e.dir > 0 ? 14 : -14)) / TILE);
+      const rangee = Math.floor((e.y - 12) / TILE);
+      if (solide(colonne, rangee) || prochain < e.minC || prochain > e.maxC) {
+        e.dir *= -1;
+      } else {
+        e.x = prochain;
+      }
+    } else if (e.type === 'virus') {
+      const d = joueur.x - e.x;
+      const memeEtage = Math.abs((joueur.y + joueur.h) - e.y) < TILE * 1.5;
+      let dir = memeEtage && Math.abs(d) < 7 * TILE ? Math.sign(d) : e.dir; // flaire à 7 tuiles
+      if (dir === 0) dir = e.dir;
+      const prochain = e.x + dir * e.v * dt;
+      const cAvance = Math.floor((prochain + (dir > 0 ? 18 : -18)) / TILE);
+      const rPied = Math.floor((e.y - 2) / TILE);
+      if (solide(cAvance, rPied)) { e.dir = -e.dir; } else { e.x = prochain; e.dir = dir; }
+    } else if (e.type === 'pop') {
+      e.recharge -= dt;
+      const dx = joueur.x - e.x, dy = (joueur.y + joueur.h / 2) - (e.y - TILE * 0.4);
+      const memeLigne = Math.abs(dy) < TILE * 0.8 && Math.abs(dx) < 9 * TILE; // tire à 9 tuiles
+      if (memeLigne && e.recharge <= 0.5) {
+        e.telegraphe = e.recharge; // grésille avant de tirer, à l'écran et à l'oreille (même hors du halo)
+        if (!e.preavis) { e.preavis = true; son.jouer('popup', LabySon.panoramique((e.x - joueur.x) / TILE)); }
+      }
+      if (memeLigne && e.recharge <= 0) {
+        e.recharge = 2.4; e.telegraphe = 0; e.preavis = false;
+        projectiles.push({ x: e.x, y: e.y - TILE * 0.55, vx: Math.sign(dx || 1) * 330, propriete: 'ennemi', w: 14, h: 14 });
+      }
+    }
+    // Contact joueur ↔ ennemi
+    if (joueur.invulnerable <= 0 && LabyMoteur.toucheEnnemi(joueur, e)) {
+      if (reparationDisponible) { reparationDisponible = false; reparationsNiveau += 1; joueur.invulnerable = 1.6; e.mort = true; score += SCORE_ENNEMI; son.jouer('reparation'); }
+      else { tuer(e.type); return; }
+    }
+  }
+
+  // Projectiles
+  for (const p of projectiles) {
+    if (p.cible && p.cible.mort) p.cible = null; // cible détruite entre-temps : il file tout droit
+    if (p.cible) {
+      const dx = p.cible.x - p.x, dy = (p.cible.y - 18) - (p.y + p.h / 2), d = Math.hypot(dx, dy) || 1;
+      p.vx = (dx / d) * 520; p.vy = (dy / d) * 520;
+    }
+    p.x += p.vx * dt;
+    p.y += (p.vy || 0) * dt;
+    p.vie = (p.vie ?? 2.4) - dt;
+    const cT = Math.floor(p.x / TILE), rT = Math.floor((p.y + p.h / 2) / TILE);
+    if (solide(cT, rT)) p.vie = 0;
+    // Projectile du joueur → ennemi
+    if (p.propriete === 'joueur') {
+      for (const e of ennemis) {
+        if (e.mort) continue;
+        if (Math.abs(p.x - e.x) < 26 && p.y > e.y - TILE && p.y < e.y + 6) {
+          e.mort = true; p.vie = 0; eclatsEnnemi(e); score += SCORE_ENNEMI; break;
+        }
+      }
+    } else {
+      // Projectile ennemi → joueur
+      if (joueur.invulnerable <= 0 &&
+          p.x < joueur.x + joueur.w && p.x + p.w > joueur.x &&
+          p.y < joueur.y + joueur.h && p.y + p.h > joueur.y) {
+        p.vie = 0;
+        tuer('tir');
+        if (etat !== 'jeu') return;
+      }
+    }
+  }
+  projectiles = projectiles.filter((p) => p.vie > 0 && p.x > 0 && p.x < tuile.cols * TILE);
+  ennemis = ennemis.filter((e) => !e.mort);
+
+  // Compagnon : un drone flotte au-dessus du personnage, un peu en retrait, et
+  // le suit avec un léger retard (lissage exponentiel). Toutes les 4,5 s au plus,
+  // il tire sur l'ennemi le plus proche qu'il voit (LabyMoteur.ligneDeVue) : une
+  // munition par tir, dans la réserve de l'arme ; son tir suit la cible.
+  if (aPouvoir('compagnon')) {
+    const versX = joueur.x + joueur.w / 2 - joueur.face * 16, versY = joueur.y - 30; // au-dessus de la tête dessinée (1,25 × la boîte de collision)
+    if (!drone) drone = { x: versX, y: versY, eclair: 0 };
+    const suivi = 1 - Math.exp(-6 * dt);
+    drone.x += (versX - drone.x) * suivi;
+    drone.y += (versY - drone.y) * suivi;
+    if (drone.eclair > 0) drone.eclair -= dt;
+    intervalleDrone -= dt;
+    if (intervalleDrone <= 0) {
+      const visible = (e) => Math.abs(e.x - drone.x) < 6.5 * TILE && Math.abs(e.y - drone.y) < 3.5 * TILE
+        && LabyMoteur.ligneDeVue(tuile, drone.x, drone.y, e.x, e.y - 18);
+      const distance = (e) => Math.hypot(e.x - drone.x, e.y - 18 - drone.y);
+      const proche = munitions > 0 ? ennemis.filter(visible).sort((a, b) => distance(a) - distance(b))[0] : null;
+      if (proche) {
+        munitions -= 1;
+        projectiles.push({ x: drone.x, y: drone.y - 3, vx: 0, vy: 0, propriete: 'joueur', drone: true, cible: proche, w: 10, h: 6 });
+        drone.eclair = 0.12;
+        intervalleDrone = 4.5;
+        son.jouer('tir');
+      } else intervalleDrone = 0.6;
+    }
+  } else drone = null;
+
+  // Éclats
+  for (const e of eclats) { e.vy += 700 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vie -= dt; }
+  eclats = eclats.filter((e) => e.vie > 0);
+
+  signauxSonores(dt);
+}
+
+/* Ce que l'oreille sait et que l'œil ne voit pas (J6) : un sonar pour
+   l'ennemi le plus proche caché hors du halo (Vision, qui élargit le halo,
+   le fait taire, comme la lumière d'un écran allumé), un tic pour chacune des dix dernières secondes de la
+   Fenêtre de contexte, puis un battement qui accélère quand le front approche. */
+const eclaireParUnEcran = (e) => ECRANS.actifs &&
+  LabyDecor.lumiereEcrans(e.x, e.y - TILE * 0.4, ecransAllumes, ECRANS) >= LabyDecor.SEUIL_ECLAIRE;
+
+function signauxSonores(dt) {
+  const jx = joueur.x + joueur.w / 2, jy = joueur.y + joueur.h / 2;
+  const horsHalo = (aVision() ? HALO.avec : HALO.sans) + HALO.fondu;
+  let cache = null, dCache = Infinity;
+  for (const e of ennemis) {
+    const d = Math.hypot(e.x - jx, e.y - TILE * 0.4 - jy) / TILE;
+    if (d <= horsHalo || d >= dCache || eclaireParUnEcran(e)) continue;
+    cache = e; dCache = d;
+  }
+  const periodeBip = LabySon.periodeBip(dCache);
+  if (periodeBip === null) alertes.bip = 0;
+  else if ((alertes.bip -= dt) <= 0) {
+    son.jouer('bip', LabySon.panoramique((cache.x - jx) / TILE));
+    alertes.bip = periodeBip;
+  }
+
+  if (!fenetre) return;
+  const reste = Math.ceil(fenetre.delai - tempsNiveau);
+  if (reste >= 1 && reste <= 10 && reste !== alertes.tic) { alertes.tic = reste; son.jouer('tic'); }
+  const front = frontActuel();
+  const periodeFront = front === null ? null : LabySon.periodeFront((joueur.x - front) / TILE);
+  if (periodeFront === null) alertes.front = 0;
+  else if ((alertes.front -= dt) <= 0) { son.jouer('front', -0.7); alertes.front = periodeFront; }
+}
+
+function eclatsEnnemi(e) {
+  son.jouer('ennemi', LabySon.panoramique((e.x - joueur.x) / TILE));
+  for (let i = 0; i < 9; i++) eclats.push({ x: e.x, y: e.y - 18, vx: (Math.random() - 0.5) * 320, vy: -Math.random() * 260, vie: 0.6, couleur: '#ffd166' });
+}
+
+/* ========== Rendu ========== */
+
+const mini = document.createElement('canvas');
+
+function dessiner() {
+  ctx.save();
+  ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+
+  const instant = performance.now() / 1000;
+  // Salle des machines (decor.js) : baies, tubes et écran ambré en parallaxe.
+  LabyDecor.fond(ctx, camera, LARGEUR, HAUTEUR);
+
+  // Tuiles (fenêtre visible uniquement). Un leurre reçoit la vignette de la roche ;
+  // il ne se trahit qu'en tremblant, une fois qu'on a posé le pied dessus.
+  const { c0, c1, r0, r1 } = fenetreVisible();
+  const tremble = new Map(); // `${c},${r}` → décalage horizontal en px
+  for (const l of tuile.leurres || []) {
+    if (l.minuteur < 0 || l.tombe) continue;
+    for (const k of l.cases) tremble.set(`${k.c},${k.r}`, Math.sin(performance.now() / 18 + k.c) * 3);
+  }
+  const decalage = (c, r) => tremble.get(`${c},${r}`) ?? 0;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const t = tuile.grille[r][c];
+    if (t === SOLIDE || t === LEURRE) LabyDecor.roche(ctx, tuile, c, r, decalage(c, r));
+    else if (t === ECHELLE) LabyDecor.echelle(ctx, tuile, c, r); // sommet : planche à fleur du sol (↓ la traverse)
+    else if (t === TROU) LabyDecor.trou(ctx, tuile, c, r, instant);
+  }
+  // Les pistes de cuivre s'allument autour du joueur.
+  LabyDecor.lueurPistes(ctx, tuile, joueur.x + joueur.w / 2, joueur.y + joueur.h / 2, 3.5 * TILE, instant, decalage);
+
+  LabyDecor.porte(ctx, tuile.sortie, instant);
+  // Écrans allumés : comme le joueur, chacun allume les pistes de cuivre autour de lui
+  // et répand une lueur ambrée (le mur du fond, très sombre, ne renverrait sinon presque rien).
+  if (ECRANS.actifs && !modeEssai) {
+    for (const e of ecransAllumes) {
+      if (e.c < c0 - 3 || e.c > c1 + 3 || e.r < r0 - 3 || e.r > r1 + 3) continue;
+      const { x, y } = LabyDecor.centreEcran(e), k = LabyDecor.scintillement(e, instant);
+      LabyDecor.lueurPistes(ctx, tuile, x, y + TILE, 2.2 * TILE * k, instant, decalage);
+      const lueur = ctx.createRadialGradient(x, y, 4, x, y, ECRANS.portee * TILE);
+      lueur.addColorStop(0, `rgba(255,176,0,${0.22 * k})`);
+      lueur.addColorStop(1, 'rgba(255,176,0,0)');
+      ctx.fillStyle = lueur;
+      ctx.fillRect(x - ECRANS.portee * TILE, y - ECRANS.portee * TILE, ECRANS.portee * TILE * 2, ECRANS.portee * TILE * 2);
+      LabyDecor.ecran(ctx, e, instant);
+    }
+  }
+
+  // Sauvegardes (disquettes)
+  for (const b of butins) {
+    if (b.pris) continue;
+    LabyDecor.disquette(ctx, b.x, b.y + Math.sin(performance.now() / 350 + b.x) * 3);
+  }
+
+  // Ennemis
+  for (const e of ennemis) LabyEnnemis.dessiner(ctx, e, instant);
+
+  // Projectiles
+  for (const pr of projectiles) {
+    ctx.fillStyle = pr.drone ? '#8be0a5' : pr.propriete === 'joueur' ? '#ffd95e' : COULEURS.popup;
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y + pr.h / 2, pr.propriete === 'joueur' ? 4 : 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  dessinerFront();
+
+  // Drone du Compagnon
+  if (drone) dessinerDrone(instant);
+
+  // Joueur
+  const clignote = joueur.invulnerable > 0 && Math.floor(joueur.invulnerable * 6) % 2 === 0;
+  if (etat === 'mort') LabyMort.dessinerMort(ctx, perso, joueur, mort.t);
+  else if (!clignote) LabyPersonnages.dessinerJoueur(ctx, perso, joueur, instant);
+
+  // Éclats
+  for (const e of eclats) {
+    ctx.globalAlpha = Math.max(0, e.vie / 0.7);
+    ctx.fillStyle = e.couleur;
+    ctx.fillRect(e.x - 2, e.y - 2, 5, 5);
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+
+  // Obscurité totale hors du halo ; aucune en mode essai. Vision : contours façon Inspecter.
+  if (!modeEssai) { dessinerObscurite(); dessinerLueurPorte(); }
+  if (aVision()) dessinerInspecteur();
+
+  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.fillRect(0, 0, LARGEUR, HAUTEUR); }
+
+  dessinerHUD();
+  if (aPouvoir('plan')) dessinerMiniCarte();
+  if (banniere && performance.now() < banniere.jusqu) {
+    dessinerBanniere(banniere.texte);
+  } else {
+    banniere = null;
+  }
+}
+
+/**
+ * Front de la Fenêtre de contexte : à sa gauche, le niveau est oublié et se
+ * défait en caractères épars. Dessiné dans le décor, donc sous le noir : on
+ * ne le voit que dans son halo (Vision ne le montre pas ; Plan, sur sa carte).
+ */
+function dessinerFront() {
+  const front = frontActuel();
+  if (front === null || front <= camera.x) return;
+  const droite = Math.min(front, camera.x + LARGEUR);
+  ctx.fillStyle = '#07070c';
+  ctx.fillRect(camera.x, camera.y, droite - camera.x, HAUTEUR);
+  ctx.font = '14px ui-monospace, Menlo, monospace';
+  ctx.textAlign = 'center';
+  const glyphes = '{}[];=<>01/*#$';
+  const instant = Math.floor(performance.now() / 120);
+  for (let y = Math.floor(camera.y / 24) * 24; y < camera.y + HAUTEUR; y += 24) {
+    for (let x = Math.floor(camera.x / 20) * 20; x < droite; x += 20) {
+      const h = Math.abs((x * 73856093) ^ (y * 19349663) ^ instant) % 97;
+      if (h > 22) continue; // caractères clairsemés, qui changent sans cesse
+      ctx.fillStyle = `rgba(255,90,110,${0.15 + (h / 22) * 0.35})`;
+      ctx.fillText(glyphes[h % glyphes.length], x + 10, y + 16);
+    }
+  }
+  // Bord du front : une ligne qui grésille.
+  ctx.strokeStyle = COULEURS.danger;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let y = camera.y; y <= camera.y + HAUTEUR; y += 12) {
+    ctx.lineTo(front + Math.sin(y * 0.3 + performance.now() / 60) * 4, y);
+  }
+  ctx.stroke();
+}
+
+/** Tuiles à l'écran : colonnes c0..c1, rangées r0..r1. */
+function fenetreVisible() {
+  return {
+    c0: Math.max(0, Math.floor(camera.x / TILE)), c1: Math.min(tuile.cols - 1, Math.floor((camera.x + LARGEUR) / TILE)),
+    r0: Math.max(0, Math.floor(camera.y / TILE)), r1: Math.min(tuile.rows - 1, Math.floor((camera.y + HAUTEUR) / TILE)),
+  };
+}
+
+/**
+ * Noir opaque hors du halo : ennemis, sauvegardes et projectiles y
+ * disparaissent entièrement ; seule la lueur de la porte, dessinée après, perce. Le dégradé reste transparent jusqu'au rayon,
+ * puis noircit sur HALO.fondu ; au-delà, le canvas prolonge la dernière couleur.
+ */
+function dessinerObscurite() {
+  const pjx = joueur.x + joueur.w / 2 - camera.x, pjy = joueur.y + joueur.h / 2 - camera.y;
+  const rayon = (aVision() ? HALO.avec : HALO.sans) * TILE;
+  if (ECRANS.actifs) { dessinerObscuritePercee(pjx, pjy, rayon); return; }
+  const noir = ctx.createRadialGradient(pjx, pjy, rayon, pjx, pjy, rayon + HALO.fondu * TILE);
+  noir.addColorStop(0, 'rgba(5,5,10,0)');
+  noir.addColorStop(1, 'rgba(5,5,10,1)');
+  ctx.fillStyle = noir;
+  ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
+}
+
+/**
+ * Même noir, mais percé de plusieurs trous : on le peint sur une toile hors
+ * écran, puis on y gomme (destination-out) le halo du joueur et l'îlot de
+ * chaque écran allumé, avant de la poser sur le jeu. Gommer à 50 % laisse
+ * un noir à moitié transparent : la pénombre. Deux îlots qui se chevauchent
+ * s'additionnent d'eux-mêmes.
+ */
+let toileNoire = null;
+function dessinerObscuritePercee(pjx, pjy, rayon) {
+  if (!toileNoire) {
+    toileNoire = document.createElement('canvas');
+    toileNoire.width = LARGEUR; toileNoire.height = HAUTEUR;
+  }
+  const g = toileNoire.getContext('2d');
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgb(5,5,10)';
+  g.fillRect(0, 0, LARGEUR, HAUTEUR);
+  g.globalCompositeOperation = 'destination-out';
+  const halo = g.createRadialGradient(pjx, pjy, rayon, pjx, pjy, rayon + HALO.fondu * TILE);
+  halo.addColorStop(0, 'rgba(0,0,0,1)');
+  halo.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = halo;
+  g.fillRect(0, 0, LARGEUR, HAUTEUR);
+  const t = performance.now() / 1000, portee = ECRANS.portee * TILE;
+  for (const e of ecransAllumes) {
+    const centre = LabyDecor.centreEcran(e);
+    const x = centre.x - camera.x, y = centre.y - camera.y;
+    if (x < -portee || x > LARGEUR + portee || y < -portee || y > HAUTEUR + portee) continue;
+    const k = LabyDecor.scintillement(e, t);
+    const ilot = g.createRadialGradient(x, y, 0, x, y, portee);
+    ilot.addColorStop(0, `rgba(0,0,0,${k})`);                    // l'écran lui-même, en pleine lumière
+    ilot.addColorStop(LabyDecor.PENOMBRE, `rgba(0,0,0,${ECRANS.lumiere * k})`); // la pénombre autour (profil de LabyDecor.lumiereEcrans)
+    ilot.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = ilot;
+    g.fillRect(x - portee, y - portee, portee * 2, portee * 2);
+  }
+  ctx.drawImage(toileNoire, 0, 0);
+}
+
+/** La porte PUBLIER brille dans le noir, avec ou sans Vision : seul repère du niveau. */
+function dessinerLueurPorte() {
+  // Centrée sur l'écran du terminal, qui dépasse de sa case vers le haut.
+  const x = tuile.sortie.c * TILE + TILE / 2 - camera.x, y = tuile.sortie.r * TILE - 4 - camera.y;
+  const lueur = ctx.createRadialGradient(x, y, 4, x, y, TILE * 2.2);
+  lueur.addColorStop(0, 'rgba(126,224,163,0.5)');
+  lueur.addColorStop(1, 'rgba(126,224,163,0)');
+  ctx.fillStyle = lueur;
+  ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
+}
+
+/** Étiquette façon infobulle de l'inspecteur : « div.bug 32×22 ». */
+function etiquette(texte, x, y) {
+  ctx.font = '11px ui-monospace, Menlo, monospace';
+  const l = ctx.measureText(texte).width + 8;
+  ctx.fillStyle = 'rgba(20,28,40,0.92)';
+  ctx.fillRect(x, y - 15, l, 14);
+  ctx.fillStyle = INSPECTEUR.cible;
+  ctx.textAlign = 'left';
+  ctx.fillText(texte, x + 4, y - 4);
+}
+
+/**
+ * Pouvoir Vision = outil Inspecter : contours en fil de fer de tout l'écran,
+ * par-dessus le noir, sans aucun remplissage (seules les étiquettes ont un fond).
+ */
+function dessinerInspecteur() {
+  const { c0, c1, r0, r1 } = fenetreVisible();
+  const code = (c, r) => LabyMoteur.tuileCode(tuile, c, r);
+  ctx.save();
+  ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+  ctx.lineWidth = 1.5;
+
+  // Murs : seulement les bords qui donnent sur l'air, pour dessiner les salles et non une grille.
+  // Un leurre y passe pour de la roche : l'inspecteur ne voit pas les Hallucinations.
+  const plein = (c, r) => estSolide(code(c, r));
+  ctx.strokeStyle = INSPECTEUR.mur;
+  ctx.beginPath();
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (!plein(c, r)) continue;
+    const x = c * TILE, y = r * TILE;
+    if (!plein(c, r - 1)) { ctx.moveTo(x, y + 0.75); ctx.lineTo(x + TILE, y + 0.75); }
+    if (!plein(c, r + 1)) { ctx.moveTo(x, y + TILE - 0.75); ctx.lineTo(x + TILE, y + TILE - 0.75); }
+    if (!plein(c - 1, r)) { ctx.moveTo(x + 0.75, y); ctx.lineTo(x + 0.75, y + TILE); }
+    if (!plein(c + 1, r)) { ctx.moveTo(x + TILE - 0.75, y); ctx.lineTo(x + TILE - 0.75, y + TILE); }
+  }
+  ctx.stroke();
+
+  // Échelles : deux montants et des barreaux.
+  ctx.strokeStyle = INSPECTEUR.echelle;
+  ctx.beginPath();
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (code(c, r) !== ECHELLE) continue;
+    const x = c * TILE, y = r * TILE;
+    ctx.moveTo(x + 12, y); ctx.lineTo(x + 12, y + TILE);
+    ctx.moveTo(x + TILE - 12, y); ctx.lineTo(x + TILE - 12, y + TILE);
+    for (let yy = y + 9; yy < y + TILE; yy += 12) { ctx.moveTo(x + 12, yy); ctx.lineTo(x + TILE - 12, yy); }
+  }
+  ctx.stroke();
+
+  // Trous : cadre en pointillés, couleur de marge.
+  ctx.strokeStyle = INSPECTEUR.trou;
+  ctx.setLineDash([5, 4]);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (code(c, r) === TROU) ctx.strokeRect(c * TILE + 2, r * TILE + 2, TILE - 4, TILE - 4);
+  }
+
+  // Porte et ennemis : boîte en pointillés et étiquette.
+  ctx.strokeStyle = INSPECTEUR.cible;
+  const p = tuile.sortie, bp = LabyDecor.BOITE_PORTE;
+  const porteX = p.c * TILE + bp.dx, porteY = p.r * TILE + bp.dy;
+  ctx.strokeRect(porteX, porteY, bp.w, bp.h);
+  for (const e of ennemis) {
+    const b = LabyEnnemis.boite(e, performance.now() / 1000);
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+  }
+  ctx.setLineDash([]);
+  etiquette('button#publier', porteX, porteY - 2);
+  for (const e of ennemis) {
+    const b = LabyEnnemis.boite(e, performance.now() / 1000);
+    etiquette(`div.${e.type === 'pop' ? 'popup' : e.type} ${Math.round(b.w)}×${Math.round(b.h)}`, b.x, b.y - 2);
+  }
+  ctx.restore();
+}
+
+/** Texte lumineux façon écran : la lueur vient d'une ombre de même couleur. */
+function texteEcran(texte, x, y, couleur, lueur = 6) {
+  ctx.save();
+  ctx.fillStyle = couleur;
+  ctx.shadowColor = couleur; ctx.shadowBlur = lueur;
+  ctx.fillText(texte, x, y);
+  ctx.restore();
+}
+
+/** Liseré de laiton : un trait clair sur un trait sombre. */
+function lisere(y) {
+  ctx.fillStyle = P.laitonSombre; ctx.fillRect(0, y, LARGEUR, 2);
+  ctx.fillStyle = P.laiton; ctx.fillRect(0, y, LARGEUR, 1);
+}
+
+function dessinerHUD() {
+  ctx.fillStyle = 'rgba(6,13,10,0.86)';
+  ctx.fillRect(0, 0, LARGEUR, 40);
+  lisere(38);
+  ctx.font = `bold 16px ${POLICE}`;
+  ctx.textAlign = 'left';
+  texteEcran(`${scoreAffiche()} pts`, 14, 25, P.ambre);
+  if (aPouvoir('partage')) {
+    const l = ctx.measureText(`${scoreAffiche()} pts `).width;
+    texteEcran('×2', 14 + l, 25, P.phosphore);
+  }
+  ctx.textAlign = 'center';
+  texteEcran(`NIVEAU ${niveau}`, LARGEUR / 2, 25, P.ambre);
+  // Cœurs (1 + Réparation)
+  for (let i = 0; i < 1 + (reparationDisponible ? 1 : 0); i++) {
+    const cx = LARGEUR - 26 - i * 28, cy = 20;
+    ctx.fillStyle = COULEURS.danger;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 7);
+    ctx.bezierCurveTo(cx - 12, cy - 4, cx - 6, cy - 11, cx, cy - 4);
+    ctx.bezierCurveTo(cx + 6, cy - 11, cx + 12, cy - 4, cx, cy + 7);
+    ctx.fill();
+  }
+  // Compteur de sauvegardes : une disquette et le nombre
+  LabyDecor.disquette(ctx, LARGEUR - 118, 29);
+  ctx.textAlign = 'left';
+  texteEcran(`${sauvegardes}`, LARGEUR - 100, 25, P.phosphore);
+  // Munitions (Projectile ou Compagnon), entre « NIVEAU » et le haut-parleur ; rouge à vide.
+  if (aPouvoir('projectile') || aPouvoir('compagnon')) {
+    const vide = munitions <= 0 || (alerteMunitions > 0 && Math.floor(alerteMunitions * 10) % 2 === 0);
+    ctx.fillStyle = '#ffd95e';
+    ctx.beginPath(); ctx.arc(LARGEUR - 252, 20, 5, 0, Math.PI * 2); ctx.fill();
+    texteEcran(`${munitions}`, LARGEUR - 242, 25, vide ? COULEURS.danger : P.ambre);
+  }
+  // Chrono de la Fenêtre de contexte (dès le niveau 1)
+  if (fenetre) {
+    const reste = Math.max(0, Math.ceil(fenetre.delai - tempsNiveau));
+    ctx.font = `14px ${POLICE}`;
+    ctx.textAlign = 'left';
+    if (reste > 0) {
+      texteEcran(`Fenêtre de contexte ${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, '0')}`, 150, 25, reste <= 10 ? COULEURS.danger : COULEURS.encre, reste <= 10 ? 6 : 0);
+    } else if (Math.floor(performance.now() / 400) % 2 === 0) {
+      texteEcran('Fenêtre de contexte saturée', 150, 25, COULEURS.danger);
+    }
+  }
+}
+
+/** Annonce de niveau : un bandeau d'écran cathodique entre deux liserés de laiton. */
+function dessinerBanniere(texte) {
+  const y = HAUTEUR / 2 - 34;
+  ctx.fillStyle = 'rgba(6,13,10,0.88)';
+  ctx.fillRect(0, y, LARGEUR, 68);
+  lisere(y); lisere(y + 66);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  for (let k = y + 3; k < y + 66; k += 3) ctx.fillRect(0, k, LARGEUR, 1);
+  ctx.font = `bold 30px ${POLICE}`;
+  ctx.textAlign = 'center';
+  texteEcran(texte.toUpperCase(), LARGEUR / 2, HAUTEUR / 2 + 11, P.ambre, 14);
+}
+
+function dessinerMiniCarte() {
+  const marge = 14, larg = 150;
+  const echelle = larg / (tuile.cols * TILE);
+  const haut = tuile.rows * TILE * echelle;
+  const ox = LARGEUR - larg - marge, oy = 52;
+  ctx.fillStyle = 'rgba(6,13,10,0.85)';
+  ctx.fillRect(ox - 4, oy - 4, larg + 8, haut + 8);
+  ctx.strokeStyle = P.laitonSombre; ctx.lineWidth = 1;
+  ctx.strokeRect(ox - 4.5, oy - 4.5, larg + 9, haut + 9);
+  for (let r = 0; r < tuile.rows; r++) for (let c = 0; c < tuile.cols; c++) {
+    const t = tuile.grille[r][c];
+    // Le plan ne voit pas les leurres (dessinés comme la roche).
+    ctx.fillStyle = estSolide(t) ? 'rgba(126,224,163,0.22)' : t === ECHELLE ? P.laiton : t === TROU ? COULEURS.danger : 'rgba(0,0,0,0)';
+    if (t !== VIDE) ctx.fillRect(ox + c * TILE * echelle, oy + r * TILE * echelle, TILE * echelle + 0.5, TILE * echelle + 0.5);
+  }
+  // Fenêtre de contexte : le plan est la mémoire écrite, il montre ce qui a été oublié.
+  const front = frontActuel();
+  if (front !== null) {
+    const l = Math.min(front, tuile.cols * TILE) * echelle;
+    ctx.fillStyle = 'rgba(255,90,110,0.35)';
+    ctx.fillRect(ox, oy, l, haut);
+    ctx.fillStyle = COULEURS.danger;
+    ctx.fillRect(ox + l - 1, oy, 2, haut);
+  }
+  // Sortie
+  ctx.fillStyle = COULEURS.sauvegarde;
+  ctx.fillRect(ox + tuile.sortie.c * TILE * echelle, oy + tuile.sortie.r * TILE * echelle, Math.max(3, TILE * echelle), Math.max(3, TILE * echelle));
+  // Joueur
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(ox + (joueur.x + joueur.w / 2) * echelle, oy + (joueur.y + joueur.h / 2) * echelle, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* ========== Boucle ========== */
+
+let dernier = 0;
+function boucle(t) {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(0.05, dernier ? (t - dernier) / 1000 : 0);
+  dernier = t;
+  majTactile();
+  const fige = pauseOrigine !== null || panneauSon; // panneau du son ouvert : le jeu attend
+  if (etat === 'jeu' && !fige) maj(dt);
+  else if (etat === 'mort' && !fige) majMort(dt);
+  if (etat === 'accueil') dessinerAccueil(t / 1000);
+  else dessiner();
+}
+
+/** Sous l'écran d'accueil, la salle des machines défile lentement. */
+function dessinerAccueil(secondes) {
+  ctx.save();
+  const vue = { x: secondes * 24, y: 0 };
+  ctx.translate(-vue.x, 0);
+  LabyDecor.fond(ctx, vue, LARGEUR, HAUTEUR);
+  ctx.restore();
+}
+
+// Écran d'accueil : les commandes de l'appareil (clavier, ou boutons à l'écran).
+el('commandes-clavier').hidden = tactile;
+el('commandes-tactile').hidden = !tactile;
+dessinerGalerie();
+afficherSon();
+requestAnimationFrame(boucle);
+
+</script>
+</body>
+</html>
