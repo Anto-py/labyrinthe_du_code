@@ -1,5 +1,5 @@
 {
-  "_note": "Textes des cartes : versions d'Antonin du 2026-12-19, orthographe corrigée ; carte des superpouvoirs « de base » validée le 2026-12-19 (la formation IFPC va au-delà des cinq notions). Appel : fiche IFPC 190212628, session 62314. Clips tournés par le pilote et validés par Antonin le 2026-12-19 (B4).",
+  "_note": "Textes des cartes : versions d'Antonin du 2026-12-19, orthographe corrigée ; cartes 4 et 6 réécrites le 2026-12-21 après le retour d'Isabelle Fievet (le jeu est la récompense, l'outil de l'enseignant est le but), validées par Antonin ; « de base » retiré de la carte 4, la phrase ne prétendant plus couvrir toute la formation IFPC. Appel : fiche IFPC 190212628, session 62314. Clips tournés par le pilote et validés par Antonin le 2026-12-19 (B4).",
   "musique": "musique/labyrinthe_du_code.mp3",
   "temps": "musique/temps.json",
   "plans": [
@@ -11,7 +11,7 @@
     {
       "mesure": 4,
       "type": "carte",
-      "texte": "Dans cette formation, vous commencerez par débloquer les superpouvoirs de base."
+      "texte": "Dans cette formation, vous construisez votre outil. Chaque étape débloque un superpouvoir."
     },
     {
       "mesure": 5,
@@ -66,7 +66,7 @@
     {
       "mesure": 16,
       "type": "carte",
-      "texte": "Ce jeu ? Fabriqué en dialoguant avec une IA. Sans compétences en code."
+      "texte": "Ce jeu ? Fabriqué en dialoguant avec une IA. Sans compétences en code. Votre outil aussi."
     },
     {
       "mesure": 18,

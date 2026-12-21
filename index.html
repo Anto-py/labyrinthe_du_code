@@ -51,6 +51,9 @@
   .voile[hidden] { display: none; }
   h1 { font-family: var(--mono); font-size: clamp(1.05rem, min(4vw, 4.8dvh), 2.1rem); margin: 0; letter-spacing: 0.08em;
     text-transform: uppercase; color: var(--accent); text-shadow: 0 0 14px rgba(255,176,0,0.5); }
+  /* Chapeau de l'accueil : dit ce qu'est le jeu avant qu'on y entre (retour d'Isabelle, 2026-12-21). */
+  .chapeau { font-family: var(--mono); color: var(--laiton-clair); margin: 0; max-width: 32rem;
+    font-size: clamp(0.7rem, 2dvh, 0.9rem); line-height: 1.35; text-wrap: balance; }
   .sous-titre { margin: 0; opacity: 0.85; font-style: italic; max-width: 34rem;
     font-size: clamp(0.75rem, 2.2dvh, 1rem); line-height: 1.35; }
   button { font: inherit; cursor: pointer; }
@@ -231,6 +234,7 @@
   <canvas id="jeu" width="960" height="540" aria-label="Labyrinthe en vue de profil : avance, saute, grimpe aux échelles, atteins la porte PUBLIER"></canvas>
 
   <div class="voile" id="accueil">
+    <p class="chapeau">Le jeu de la formation M7 vibe coding : chaque étape de votre projet y débloque un pouvoir.</p>
     <h1>Le labyrinthe du code</h1>
     <p class="sous-titre">Trouve la porte « PUBLIER ». Tu n’as qu’une vie.</p>
     <div class="commandes" id="commandes-clavier">
