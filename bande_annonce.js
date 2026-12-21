@@ -123,12 +123,13 @@
       courant = i;
       for (const v of videos.values()) { if (v.src && !v.hidden) { v.pause(); v.hidden = true; } }
       const carte = el('bande-carte');
-      carte.classList.remove('frappe', 'panne');
+      carte.classList.remove('frappe', 'panne', 'lignes');
       el('appel').hidden = p.type !== 'appel';
       el('bouton-passer').hidden = p.type === 'appel';
       carte.hidden = p.type === 'appel';
       if (p.type === 'carte') {
         carte.textContent = texteCarte(i);
+        carte.classList.toggle('lignes', carte.textContent.includes('\n'));
       } else if (p.type === 'clip') {
         const v = videos.get(p.fichier);
         if (v && !v.dataset.panne) {

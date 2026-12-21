@@ -1,22 +1,22 @@
 {
-  "_note": "Textes des cartes : versions d'Antonin du 2026-12-19, orthographe corrigée ; cartes 4 et 6 réécrites le 2026-12-21 après le retour d'Isabelle Fievet (le jeu est la récompense, l'outil de l'enseignant est le but), validées par Antonin ; « de base » retiré de la carte 4, la phrase ne prétendant plus couvrir toute la formation IFPC. Appel : fiche IFPC 190212628, session 62314. Clips tournés par le pilote et validés par Antonin le 2026-12-19 (B4).",
+  "_note": "Textes des cartes : versions d'Antonin du 2026-12-19, orthographe corrigée ; cartes 4 et 6 réécrites le 2026-12-21 après le retour d'Isabelle Fievet (le jeu est la récompense, l'outil de l'enseignant est le but), validées par Antonin ; « de base » retiré de la carte 4, la phrase ne prétendant plus couvrir toute la formation IFPC. Appel : fiche IFPC 190212628, session 62314. Clips tournés par le pilote et validés par Antonin le 2026-12-19 (B4). Textes des cartes 1, 2, 3, 4, 5 et 8 (ordre d'affichage) revus par Antonin le 2026-12-21 ; carte 1 : une phrase par ligne. Minutage revu le 2026-12-21 (validé par Antonin) : carte 2 et cartes 5, 6, 8 allongées, carte 1 ramenée à deux mesures ; le tir du clip projectile reste sur la chute (mesure 9), l'appel passe de la mesure 21 à la mesure 24.",
   "musique": "musique/labyrinthe_du_code.mp3",
   "temps": "musique/temps.json",
   "plans": [
     {
       "mesure": 1,
       "type": "carte",
-      "texte": "Au début, il fait noir. On ne voit pas où l'on va, on ne sait pas très bien ce qu'on est censé faire…"
+      "texte": "Au début, il fait noir.\nOn ne voit pas où l'on va.\nOn ne sait pas ce qu'on est censé faire…"
     },
     {
-      "mesure": 4,
+      "mesure": 3,
       "type": "carte",
-      "texte": "Dans cette formation, vous construisez votre outil. Chaque étape débloque un superpouvoir."
+      "texte": "Dans cette formation, vous construirez votre propre outil pédagogique. Chaque étape débloque un superpouvoir."
     },
     {
       "mesure": 5,
       "type": "carte",
-      "texte": "Décoder les éléments essentiels d'une page web sans apprendre le code"
+      "texte": "Repérer les éléments essentiels d'une page web sans apprendre le code"
     },
     {
       "mesure": 6,
@@ -26,7 +26,7 @@
     {
       "mesure": 7,
       "type": "carte",
-      "texte": "Rédiger de bonnes demandes à une IA qui code pour vous"
+      "texte": "Rédiger de bonnes demandes à l'IA qui code pour vous"
     },
     {
       "mesure": 8,
@@ -36,45 +36,45 @@
     {
       "mesure": 10,
       "type": "carte",
-      "texte": "Déboguer du code avec l'aide de l'IA"
+      "texte": "Éliminer les bugs avec l'aide de l'IA"
     },
     {
-      "mesure": 11,
+      "mesure": 12,
       "type": "clip",
       "fichier": "clips/{profil}/reparation.mp4"
     },
     {
-      "mesure": 12,
+      "mesure": 13,
       "type": "carte",
       "texte": "Planifier un travail de vibe coding sur plusieurs sessions"
     },
     {
-      "mesure": 13,
+      "mesure": 15,
       "type": "clip",
       "fichier": "clips/{profil}/plan.mp4"
     },
     {
-      "mesure": 14,
+      "mesure": 16,
       "type": "carte",
       "texte": "Mettre en ligne votre travail"
     },
     {
-      "mesure": 15,
+      "mesure": 17,
       "type": "clip",
       "fichier": "clips/{profil}/partage.mp4"
     },
     {
-      "mesure": 16,
+      "mesure": 18,
       "type": "carte",
-      "texte": "Ce jeu ? Fabriqué en dialoguant avec une IA. Sans compétences en code. Votre outil aussi."
+      "texte": "Ce jeu ? Fabriqué en dialoguant avec une IA. Sans compétences en code. Votre outil le sera aussi."
     },
     {
-      "mesure": 18,
+      "mesure": 21,
       "type": "clip",
       "fichier": "clips/{profil}/final.mp4"
     },
     {
-      "mesure": 21,
+      "mesure": 24,
       "type": "appel"
     }
   ],

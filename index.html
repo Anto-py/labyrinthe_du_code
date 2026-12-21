@@ -157,7 +157,9 @@
   #bande-clips video[hidden] { display: none; }
   .carte { position: relative; margin: 0; max-width: 22ch; font-family: var(--mono); font-weight: 700;
     font-size: clamp(1.4rem, min(6vw, 8dvh), 3.2rem); line-height: 1.25; color: var(--accent);
-    text-shadow: 0 0 18px rgba(255,176,0,0.55); text-wrap: balance; }
+    text-shadow: 0 0 18px rgba(255,176,0,0.55); text-wrap: balance; white-space: pre-line; }
+  /* Carte à lignes imposées (une phrase par ligne) : plus large, un peu plus petite, pour qu'une phrase tienne sur sa ligne. */
+  .carte.lignes { max-width: 42ch; font-size: clamp(1.1rem, min(3.6vw, 6dvh), 2.4rem); text-wrap: pretty; }
   .carte[hidden] { display: none; }
   .carte.frappe { animation: frappe 0.32s cubic-bezier(0.2, 0.8, 0.3, 1); }
   .carte.panne { color: var(--laiton); font-weight: 400; font-size: 1rem; text-shadow: none; }
