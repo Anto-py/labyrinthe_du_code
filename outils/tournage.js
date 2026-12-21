@@ -3,8 +3,10 @@
 
    Chargé par index.html?tournage=<id> seulement, après le script du jeu,
    dont il emploie les fonctions et variables globales (maj, dessiner,
-   demarrePartie, touches, joueur, etat…). Option : &graine=<n> impose la
-   graine au lieu de la chercher.
+   demarrePartie, touches, joueur, etat…). Options : &graine=<n> impose la
+   graine au lieu de la chercher ; &profil=<id> filme cet enseignant (Amara
+   par défaut). Le profil ne touche que le dessin : même graine, même trajet.
+   La prise s'appelle <profil>_<scène> (ex. karim_vision).
 
    1. Prise reproductible : temps fixe de 1/60 s, horloge virtuelle à la
       place de performance.now, Math.random remplacé par un générateur à
@@ -37,6 +39,8 @@
     );
     const scene = scenes.scenes.find((s) => s.id === modeTournage);
     if (!scene) throw new Error(`scène inconnue : ${modeTournage}`);
+    const nomPrise = `${perso.id}_${scene.id}`;
+    statut.prise = nomPrise;
     const duree = scene.duree_s ?? dureeMesures(temps, scene.mesures);
     const nImages = Math.round(duree * IPS);
 
@@ -219,7 +223,7 @@
 
     // Rendu : même graine, même film.
     dire('rendu', { graine, rejets });
-    await envoyer(`debut?scene=${scene.id}`);
+    await envoyer(`debut?scene=${nomPrise}`);
     const chemin = remettre(graine), a = prise.amorce;
     tue = null;
     if (scene.ouverture_halo_s) ouverture = { debut: a, images: Math.round(scene.ouverture_halo_s / DT) };
@@ -234,11 +238,11 @@
       for (let p = 0; p < PAS_PAR_IMAGE; p++, i++) pas(chemin, i, prise.tirA);
       dessiner();
       const png = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
-      await envoyer(`image?scene=${scene.id}&n=${k}`, png);
+      await envoyer(`image?scene=${nomPrise}&n=${k}`, png);
       if (k % 30 === 0) statut.image = k;
     }
     const geste_s = tue ? +((tue.i - a) * DT).toFixed(3) : undefined;
-    const resultat = await (await envoyer(`fin?scene=${scene.id}&ips=${IPS}`)).json();
+    const resultat = await (await envoyer(`fin?scene=${nomPrise}&ips=${IPS}`)).json();
     dire('fini', { graine, amorce_s: +(a * DT).toFixed(3), impact_s: geste_s, issue: fin ?? 'vivant', ...resultat });
   } catch (err) {
     dire('erreur', { message: err.message });

@@ -70,6 +70,20 @@
   .commandes[hidden] { display: none; }
   kbd { display: inline-block; min-width: 1.9em; padding: 0.1em 0.35em; border: 1px solid var(--laiton);
     border-bottom-width: 3px; border-radius: 0.3rem; color: var(--accent); font-family: var(--mono); text-align: center; }
+  /* Choix du personnage (repris du jeu de l'atelier, J5) : six fiches en 3 × 2, la fiche survolée s'anime.
+     Noms de classes propres : .carte sert déjà aux cartes de texte de la bande-annonce. */
+  .cartes-perso { display: grid; grid-template-columns: repeat(3, minmax(0, 9rem));
+    gap: clamp(0.3rem, 1.2dvh, 0.6rem); }
+  .fiche-perso { display: flex; flex-direction: column; align-items: center; gap: 0.1rem;
+    padding: clamp(0.2rem, 0.9dvh, 0.45rem) 0.35rem;
+    color: var(--encre); background: rgba(6,13,10,0.75); border: 1px solid rgba(201,162,74,0.35);
+    border-radius: 0.45rem; }
+  .fiche-perso canvas { height: clamp(2.6rem, 17dvh, 7rem); width: auto; aspect-ratio: 134 / 180; }
+  .fiche-perso:hover, .fiche-perso:focus-visible { border-color: var(--accent); box-shadow: 0 0 14px rgba(255,176,0,0.3); outline: none; }
+  .fiche-perso.dernier { border-color: var(--phosphore); }
+  .fiche-perso .nom { font-family: var(--mono); font-weight: 700; color: var(--accent); letter-spacing: 0.05em;
+    font-size: clamp(0.72rem, 2.2dvh, 1rem); }
+  .fiche-perso .desc { font-size: clamp(0.58rem, 1.7dvh, 0.75rem); opacity: 0.8; line-height: 1.2; text-wrap: balance; }
   .indice { font-size: 0.72rem; opacity: 0.6; max-width: 32rem; margin: 0; }
   .score-final { font-family: var(--mono); font-size: 2.6rem; font-weight: 700; color: var(--phosphore); margin: 0;
     text-shadow: 0 0 14px rgba(126,224,163,0.5); }
@@ -249,6 +263,12 @@
     <button class="jouer" id="bouton-jouer" type="button">Entrer</button>
   </div>
 
+  <div class="voile" id="choix" hidden>
+    <h1>Choisis ton profil</h1>
+    <div class="cartes-perso" id="cartes-perso" role="group" aria-label="Les six enseignants"></div>
+    <p class="indice" id="indice-choix">← → ↑ ↓ pour choisir · Entrée pour jouer · ton choix est gardé pour la prochaine fois</p>
+  </div>
+
   <div class="voile epitaphe" id="epitaphe" hidden aria-live="polite">
     <p class="phrase-epitaphe" id="epitaphe-texte"></p>
     <p class="indice">Une touche ou un toucher pour continuer</p>
@@ -373,7 +393,7 @@ const ctx = canvas.getContext('2d');
 const el = (id) => document.getElementById(id);
 
 let pouvoirs = [];
-let etat = 'accueil';           // accueil | jeu | mort | bande
+let etat = 'accueil';           // accueil | choix | jeu | mort | bande
 let mort = null;                // { t, braises, cause, epitaphe } du contact à la bande-annonce
 let pauseOrigine = null;        // null | 'local'
 let niveau = 1;
@@ -387,8 +407,18 @@ let alerteMunitions = 0;        // le compteur clignote en rouge après un tir �
 const joueur = LabyMoteur.nouveauJoueur();
 // localStorage peut lever une erreur dans un cadre isolé : on s'en passe alors.
 const stockage = (() => { try { return window.localStorage; } catch { return null; } })();
-// Personnage fixe (question 4 du PLAN : Amara, le choix par défaut du jeu).
-const perso = LabyPersonnages.parId('amara');
+// Personnage choisi par le visiteur et mémorisé (sans stockage : Amara, le premier).
+// En tournage, le profil vient de &profil= (Amara par défaut), jamais de la mémoire du navigateur.
+let perso = LabyPersonnages.parId(modeTournage ? (parametres.get('profil') || 'amara') : LabyPersonnages.lireChoix(stockage));
+// Présentation de chaque personnage, reprise du runner monster_tamer (jeu/personnages.js reste intact).
+const PRESENTATIONS = {
+  amara: 'Enseignante de français · 35 ans',
+  lina: 'Enseignante d’anglais · 28 ans',
+  marc: 'Enseignant d’histoire-géographie · 50 ans',
+  helene: 'Enseignante d’éducation physique · 67 ans',
+  james: 'Enseignant de mathématiques · 42 ans',
+  karim: 'Enseignant de restauration · 32 ans',
+};
 // Musique et bruitages (son.js) : rien ne sonne avant le clic sur « Entrer » ;
 // le choix « muet » mémorisé prime.
 const son = LabySon.creer(window.AudioContext || window.webkitAudioContext, stockage, false);
@@ -428,6 +458,7 @@ const bande = BandeAnnonce.creer({
   el,
   volume: { niveau: () => son.volumes().musique ** 2, muet: () => son.estMuet() },
   surRejouer: demarrePartie,
+  profil: () => perso.id,
 });
 window.addEventListener('fin-partie', (e) => bande.lancer(e.detail.raison));
 
@@ -517,6 +548,87 @@ function dessinerGalerie() {
   el('bouton-tir').hidden = !aPouvoir('projectile');
 }
 
+/* ========== Choix du personnage (repris du jeu de l'atelier, J5) ========== */
+
+const fiches = [];               // { bouton, ctx, perso }
+let apercu = null;               // fiche survolée ou sélectionnée au clavier : elle joue ses quatre poses
+
+function construireFiches() {
+  for (const p of LabyPersonnages.PERSONNAGES) {
+    const presentation = PRESENTATIONS[p.id] || p.desc;
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'fiche-perso';
+    const dessin = document.createElement('canvas');
+    dessin.width = 134; dessin.height = 180;
+    const nom = document.createElement('span');
+    nom.className = 'nom'; nom.textContent = p.nom;
+    const desc = document.createElement('span');
+    desc.className = 'desc'; desc.textContent = presentation;
+    bouton.append(dessin, nom, desc);
+    bouton.setAttribute('aria-label', `${p.nom}, ${presentation}`);
+    bouton.addEventListener('pointerenter', () => { apercu = p.id; });
+    bouton.addEventListener('focus', () => { apercu = p.id; });
+    bouton.addEventListener('click', () => validerChoix(p.id));
+    el('cartes-perso').append(bouton);
+    fiches.push({ bouton, ctx: dessin.getContext('2d'), perso: p });
+  }
+}
+
+function ouvrirChoix() {
+  if (fiches.length === 0) construireFiches();
+  etat = 'choix';
+  el('accueil').hidden = true;
+  el('choix').hidden = false;
+  el('indice-choix').textContent = tactile
+    ? 'Touche un profil pour jouer · ton choix est gardé pour la prochaine fois'
+    : '← → ↑ ↓ pour choisir · Entrée pour jouer · ton choix est gardé pour la prochaine fois';
+  for (const f of fiches) f.bouton.classList.toggle('dernier', f.perso.id === perso.id);
+  const courante = fiches.find((f) => f.perso.id === perso.id) || fiches[0];
+  if (!tactile) courante.bouton.focus(); // au doigt, pas d'anneau de focus imposé
+  apercu = courante.perso.id;
+}
+
+function validerChoix(id) {
+  perso = LabyPersonnages.parId(id);
+  LabyPersonnages.sauverChoix(stockage, perso.id);
+  bande.precharger(); // ici et non à « Entrer » : les clips dépendent du profil ; le clic vaut geste pour Safari
+  demarrePartie();
+}
+
+/** Flèches : déplacer le focus dans la grille 3 × 2 ; espace : valider (Entrée clique déjà). */
+function clavierChoix(e) {
+  const pas = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[e.code];
+  const i = Math.max(0, fiches.findIndex((f) => f.bouton === document.activeElement));
+  if (pas !== undefined) {
+    e.preventDefault();
+    fiches[(i + pas + fiches.length) % fiches.length].bouton.focus();
+  } else if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) fiches[i].bouton.click();
+  }
+}
+
+/** La fiche en aperçu enchaîne repos, course, saut, échelle (1,6 s chacune) ; les autres respirent. */
+function dessinerFiches(secondes) {
+  for (const f of fiches) {
+    const g = f.ctx;
+    g.clearRect(0, 0, 134, 180);
+    g.fillStyle = P.laiton;
+    g.fillRect(14, 170, 106, 3);
+    let options = { pose: 'repos', phase: secondes * 2.2, vy: 0, face: 1 };
+    let hauteurSaut = 0;
+    if (f.perso.id === apercu) {
+      const cycle = secondes / 1.6;
+      const pose = LabyPersonnages.POSES[Math.floor(cycle) % 4];
+      const avancement = cycle % 1;
+      options = { pose, phase: secondes * (pose === 'course' ? 16.5 : pose === 'echelle' ? 12 : 2.2), vy: avancement < 0.5 ? -1 : 1, face: 1 };
+      if (pose === 'saut') hauteurSaut = Math.sin(Math.PI * avancement) * 14;
+    }
+    LabyPersonnages.dessiner(g, f.perso, { x: 17, y: 20 - hauteurSaut, w: 100, h: 150 }, options);
+  }
+}
+
 /* ========== Cycle de vie d'une partie ========== */
 
 function demarrePartie() {
@@ -526,6 +638,7 @@ function demarrePartie() {
   mort = null;
   chargerNiveau(1);
   el('accueil').hidden = true;
+  el('choix').hidden = true;
   bande.arreter();
   son.silence('bande', false); // la musique du jeu reprend
   cacherEpitaphe();
@@ -568,6 +681,7 @@ const touches = new Set();
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { basculerSon(); return; }
   if (panneauSon) { if (e.code === 'Escape') ouvrirPanneauSon(false); return; } // les touches vont au panneau
+  if (etat === 'choix') { clavierChoix(e); return; }
   if (etat === 'mort') { if (!e.repeat) passerEpitaphe(); return; } // le monde est figé : une touche ne sert qu'à passer
   if (etat === 'bande') { if (e.code === 'Escape') bande.passer(); return; } // Espace et Entrée restent aux boutons
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
@@ -581,7 +695,7 @@ window.addEventListener('keyup', (e) => touches.delete(e.code));
 canvas.addEventListener('pointerdown', () => { joueur.tamponSaut = LabyMoteur.TAMPON_SAUT; });
 el('epitaphe').addEventListener('pointerdown', passerEpitaphe);
 // Le clic autorise le son (autoplay) : celui du jeu et celui de la bande-annonce, à venir.
-el('bouton-jouer').addEventListener('click', () => { son.demarrer(); bande.precharger(); demarrePartie(); });
+el('bouton-jouer').addEventListener('click', () => { son.demarrer(); ouvrirChoix(); });
 el('bouton-reprendre').addEventListener('click', () => { pauseOrigine = null; cacherPause(); son.silence('pause', false); });
 // blur : sans lui, Espace (le saut) rappuierait sur l'icône qui garde le focus.
 el('son').addEventListener('click', () => ouvrirPanneauSon(!panneauSon));
@@ -652,7 +766,7 @@ function majTactile() {
 const enPortrait = matchMedia('(orientation: portrait)');
 let voileTourner = false;
 function majOrientation() {
-  const voulu = tactile && enPortrait.matches && (etat === 'accueil' || etat === 'jeu');
+  const voulu = tactile && enPortrait.matches && (etat === 'accueil' || etat === 'choix' || etat === 'jeu');
   if (voulu === voileTourner) return;
   voileTourner = voulu;
   el('tourner').hidden = !voulu;
@@ -1377,8 +1491,9 @@ function boucle(t) {
   const fige = pauseOrigine !== null || panneauSon; // panneau du son ouvert : le jeu attend
   if (etat === 'jeu' && !fige) maj(dt);
   else if (etat === 'mort' && !fige) majMort(dt);
-  if (etat === 'accueil') dessinerAccueil(t / 1000);
+  if (etat === 'accueil' || etat === 'choix') dessinerAccueil(t / 1000);
   else dessiner();
+  if (etat === 'choix') dessinerFiches(t / 1000);
 }
 
 /** Sous l'écran d'accueil, la salle des machines défile lentement. */

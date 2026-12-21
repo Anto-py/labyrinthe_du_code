@@ -50,6 +50,7 @@ def main():
         for i, plan in enumerate(plans):
             if plan["type"] != "clip":
                 continue
+            plan["fichier"] = plan["fichier"].replace("{profil}", "amara")  # écrase les vrais clips d'Amara, comme avant
             duree = duree_plan(plans, i, pt, temps["duree_s"])
             nom = Path(plan["fichier"]).stem
             m0 = plan["mesure"]

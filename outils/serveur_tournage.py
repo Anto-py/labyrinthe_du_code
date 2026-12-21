@@ -6,7 +6,7 @@ Les prises vivent hors du vault, dans /private/tmp/bande_annonce_m7_prises/<scè
 seule la promotion d'une prise validée écrit dans clips/.
 
   uv run outils/serveur_tournage.py                 serveur sur http://127.0.0.1:8767/
-  uv run outils/serveur_tournage.py promouvoir <id> copie la prise dans clips/<id>.mp4 et son affiche .jpg
+  uv run outils/serveur_tournage.py promouvoir <profil>_<scène> copie la prise dans clips/<profil>/<scène>.mp4 et son affiche .jpg
 
 Puis ouvrir http://127.0.0.1:8767/index.html?tournage=<id> (scènes dans outils/scenes.json).
 """
@@ -118,7 +118,11 @@ def promouvoir(scene: str):
     mp4 = PRISES / scene / f"{scene}.mp4"
     if not mp4.exists():
         sys.exit(f"aucune prise : {mp4}")
-    cible = PROJET / "clips" / f"{scene}.mp4"
+    profil, _, nom = scene.partition("_")  # les identifiants de profil n'ont pas de « _ »
+    if not nom:
+        sys.exit(f"prise sans profil : {scene} (attendu <profil>_<scène>)")
+    cible = PROJET / "clips" / profil / f"{nom}.mp4"
+    cible.parent.mkdir(exist_ok=True)
     shutil.copyfile(mp4, cible)
     ffmpeg("-i", str(cible), "-frames:v", "1", "-q:v", "4", str(cible.with_suffix(".jpg")))
     print(f"promu : {cible.relative_to(PROJET)} et son affiche .jpg")

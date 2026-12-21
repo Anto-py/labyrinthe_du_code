@@ -21,7 +21,7 @@
     {
       "mesure": 6,
       "type": "clip",
-      "fichier": "clips/vision.mp4"
+      "fichier": "clips/{profil}/vision.mp4"
     },
     {
       "mesure": 7,
@@ -31,7 +31,7 @@
     {
       "mesure": 8,
       "type": "clip",
-      "fichier": "clips/projectile.mp4"
+      "fichier": "clips/{profil}/projectile.mp4"
     },
     {
       "mesure": 10,
@@ -41,7 +41,7 @@
     {
       "mesure": 11,
       "type": "clip",
-      "fichier": "clips/reparation.mp4"
+      "fichier": "clips/{profil}/reparation.mp4"
     },
     {
       "mesure": 12,
@@ -51,7 +51,7 @@
     {
       "mesure": 13,
       "type": "clip",
-      "fichier": "clips/plan.mp4"
+      "fichier": "clips/{profil}/plan.mp4"
     },
     {
       "mesure": 14,
@@ -61,7 +61,7 @@
     {
       "mesure": 15,
       "type": "clip",
-      "fichier": "clips/partage.mp4"
+      "fichier": "clips/{profil}/partage.mp4"
     },
     {
       "mesure": 16,
@@ -71,7 +71,7 @@
     {
       "mesure": 18,
       "type": "clip",
-      "fichier": "clips/final.mp4"
+      "fichier": "clips/{profil}/final.mp4"
     },
     {
       "mesure": 21,

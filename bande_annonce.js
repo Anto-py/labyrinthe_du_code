@@ -8,8 +8,9 @@
    jouer le morceau, une horloge interne prend le relais, en silence.
 
    Usage depuis la page :
-     const bande = BandeAnnonce.creer({ el, volume, surRejouer });
-     bande.precharger()   au clic « Entrer » : déverrouille l'audio (Safari), charge la séquence
+     const bande = BandeAnnonce.creer({ el, volume, surRejouer, profil });
+     bande.precharger()   au choix du profil : déverrouille l'audio (Safari), charge la séquence
+                          et les clips du profil ({profil} dans sequence.json, remplacé par profil())
      bande.lancer(raison) à la fin de partie ('mort', 'porte' ou 'plafond')
      bande.arreter()      au moment de rejouer
      bande.majSon()       après un changement de volume ou de muet
@@ -27,7 +28,7 @@
     .replace(/\s*([?!:;»])/g, '\u202f$1')
     .replace(/«\s*/g, '«\u202f');
 
-  function creer({ el, volume, surRejouer }) {
+  function creer({ el, volume, surRejouer, profil }) {
     const boite = el('bande');
     const audio = new Audio();
     audio.preload = 'auto';
@@ -77,7 +78,9 @@
       if (audio.src !== musique) audio.src = musique; // même fichier : ne pas interrompre le déverrouillage
       // Une vidéo par clip, préchargée et empilée : aucun délai de chargement à la coupe.
       const conteneur = el('bande-clips');
+      const id = (profil && profil()) || 'amara';
       for (const p of seqBrute.plans) {
+        if (p.type === 'clip') p.fichier = p.fichier.replace('{profil}', id);
         if (p.type !== 'clip' || videos.has(p.fichier)) continue;
         const v = document.createElement('video');
         v.src = p.fichier;
